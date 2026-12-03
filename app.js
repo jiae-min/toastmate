@@ -999,11 +999,11 @@ function chatText(c, m) {
   const en = agLang(c) === 'en'; const L = (ko, e) => en ? e : ko; const club = S.clubs[c] || {}; const d = parseD(m.date);
   const nm = k => memberName(c, m.roles && m.roles[k]) || '';
   const dateStr = en ? `${WD_EN[d.getDay()]}, ${MON_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` : `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${WD_KO[d.getDay()]})`;
-  const out = [`${m.no ? '#' + m.no + ' ' : ''}${clubNick(c)} ${L('정기 모임', 'Regular Meeting')}`, `${L('일시', 'Date')}: ${dateStr} ${en ? fmtRangeL(m.start, m.end, 'en') : koRange(m.start, m.end)}`, `${L('장소', 'Venue')}: ${club.venue || ''}`];
+  const out = [`[${m.no ? '#' + m.no + ' ' : ''}${clubNick(c)} ${L('정기 모임', 'Regular Meeting')}]`, `${L('일시', 'Date')}: ${dateStr} ${en ? fmtRangeL(m.start, m.end, 'en') : koRange(m.start, m.end)}`, `${L('장소', 'Venue')}: ${club.venue || ''}`];
   if (club.address) out.push(club.address);
   if (club.maps && club.maps.kakao) out.push(club.maps.kakao);
   const fee = club.fee || {};
-  if (fee.on) out.push(`${fee.target === 'all' ? L('회비', 'Fee') : L('게스트 회비', 'Guest fee')}: ${[fee.amount, [fee.bank, fee.account, fee.holder].filter(Boolean).join(' ')].filter(Boolean).join(' / ')}`);
+  if (fee.on) { out.push('', `${fee.target === 'all' ? L('회비', 'Fee') : L('게스트 회비', 'Guest fee')}: ${fee.amount || ''}`); const acc = [fee.bank, fee.account, fee.holder].filter(Boolean).join(' '); if (acc) out.push(`${L('계좌', 'Account')}: ${acc}`); }
   out.push('---', `${L('테마', 'Theme')}: ${m.theme || ''}`, `${L('테마 질문', 'Theme Question')}: ${m.tq || ''}`, '', `${L('오늘의 단어', 'WOD')}: ${m.wod || ''}`);
   if (m.wodMeaning) out.push(m.wodMeaning);
   if (m.wodExample) out.push(m.wodExample);
