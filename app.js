@@ -985,8 +985,10 @@ function agendaModel(c, m, flowOverride) {
   if (m.tq) left.push({ label: TL('주제질문', 'Theme Question'), lines: [m.tq] });
   if (m.wod) left.push({ label: TL('오늘의 단어', 'Word of the Day'), bold: [m.wod], lines: [m.wodMeaning, m.wodExample].filter(Boolean) });
   if (fee.on) left.push({ label: L === 'en' ? 'Bank Account' : (fee.target === 'all' ? '회비' : '모임 장소비'), lines: [[fee.bank, fee.account, fee.holder].filter(Boolean).join(' '), fee.amount].filter(Boolean) });
-  const nextL = meetingsOf(c).filter(x => x.date > m.date).slice(0, 3).map(x => { const dd = parseD(x.date); return L === 'en' ? `${WD_EN[dd.getDay()]}, ${MON_EN[dd.getMonth()]} ${dd.getDate()}` : `${dd.getMonth() + 1}월 ${dd.getDate()}일 (${WD_KO[dd.getDay()]})`; });
-  if (nextL.length) left.push({ label: TL('다음 모임', 'Next Meetings'), lines: nextL });
+  const offL = Object.entries(S.members[c] || {}).filter(([, x]) => x.officer).map(([id, x]) => ({ i: posInfo(x.position), raw: String(x.position || '').trim(), name: memberName(c, { mid: id, name: x.name }) || x.name || '' }))
+    .sort((a, b) => (a.i ? POSITIONS.indexOf(a.i) : 98 + !a.raw) - (b.i ? POSITIONS.indexOf(b.i) : 98 + !b.raw))
+    .map(o => { const pos = o.i ? (L === 'en' ? o.i[0] : o.i[1]) : o.raw; return pos ? `${pos}: ${o.name}` : o.name; }).filter(Boolean);
+  if (offL.length) left.push({ label: TL('클럽 임원', 'Club Officers'), lines: offL });
   left.push({ lines: ['Toastmasters International', 'www.toastmasters.org', 'Toastmasters Korea (District 93)', 'www.district93.org'], links: [1, 3] });
   if (L === 'ko' && (club.venue || club.address)) left.push({ label: '모임장소', lines: [club.venue, club.address].filter(Boolean) });
   left.push({ label: TL('토스트마스터즈 클럽 미션', 'Club Mission'), lines: [MISSION[L]] });
