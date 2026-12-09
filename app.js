@@ -866,6 +866,23 @@ function vPaste() {
 }
 
 /* ================= flow ================= */
+/* agenda templates <-> a meeting's flow and its role sessions */
+const SES_TYPES = ['tt', 'ds', 'db'];
+const flowSig = f => (f || []).map(b => b.type).join(',');
+const flowNorm = (f, L) => JSON.stringify((f || []).map(b => [b.type, b.title || '', Number(b.min) || 0, (b.items && b.items.length ? b.items : itemsOf(b, L)).map(i => i.text || i.auto || '')]));
+function tplIndexOf(c, m) { const tpls = tplsOf(S.clubs[c] || {}); if (m && Number.isInteger(m.tpl) && tpls[m.tpl]) return m.tpl; const sig = flowSig(flowOf(c, m)); const i = tpls.findIndex(t => flowSig(t.flow) === sig); return i; }
+function sessionsForFlow(m, flow) {
+  const want = new Set(flow.map(b => b.type).filter(t => SES_TYPES.includes(t)));
+  let ses = sessionsOf(m).filter(x => !SES_TYPES.includes(x.type) || want.has(x.type) || (m.roles && m.roles[sessionKey(x)]));
+  for (const t of SES_TYPES) if (want.has(t) && !ses.some(x => x.type === t)) ses = t === 'tt' ? [{ id: 'tt', type: 'tt' }, ...ses] : [...ses, { id: t, type: t }];
+  return ses;
+}
+function sessionMismatch(c, m) {
+  const flowTypes = new Set(flowOf(c, m).map(b => b.type)); const on = sessionsOf(m).map(x => x.type).filter(t => SES_TYPES.includes(t) && !flowTypes.has(t));
+  if (!on.length) return null; const tpls = tplsOf(S.clubs[c] || {});
+  const i = tpls.findIndex(t => { const ty = new Set(t.flow.map(b => b.type)); return on.every(x => ty.has(x)); });
+  return i < 0 ? { types: on } : { types: on, tpl: i, name: tpls[i].name };
+}
 function flowOf(c, m) { return (m && Array.isArray(m.flow) && m.flow.length ? m.flow : (S.clubs[c] && S.clubs[c].flow) || DEFAULT_FLOW()); }
 function blockMin(b, m) {
   if (b.type === 'speeches' && !b.minSet) { let t = 0; for (const k of ['sp1', 'sp2', 'sp3']) { const e = m && m.roles && m.roles[k]; if (e) t += (Number(e.tmax) || 7) + 2; } return t || 20; }
@@ -985,7 +1002,11 @@ function vExport() {
   if (off) {
     if (!S.draft.flow) S.draft.flow = clone(flowOf(c, m));
     const ed = flowEditor(S.draft.flow, m, m.start || (S.clubs[c] || {}).start || '19:30', agLang(c));
-    flowCard = `<div class="card"><div class="row between"><h2>${T('모임 순서', 'Program')}</h2><span class="xs muted">${T('종료 예정', 'Ends')} <b class="blue">${ed.end}</b></span></div><p class="xs muted" style="margin:4px 0 6px">${T('여기서 고친 내용이 이 모임의 최종 아젠다가 돼요. ≡를 꾹 눌러 세션을, ⠿를 꾹 눌러 줄을 옮겨요.', 'Edits here become this meeting\'s final agenda. Press and hold ≡ to move a session, ⠿ to move a line.')}</p>${ed.html}<div class="row end" style="margin-top:14px;gap:8px"><button class="btn sec sm" data-act="flowreset" data-c="${c}" data-m="${mid}">${T('템플릿으로 되돌리기', 'Reset to template')}</button><button class="btn sm" data-act="flowsave" data-c="${c}" data-m="${mid}" data-stay="1">${T('순서 저장', 'Save program')}</button></div></div>`;
+    const tpls = tplsOf(S.clubs[c] || {}); const curT = S.draft.tplSel !== undefined ? S.draft.tplSel : tplIndexOf(c, m); const mis = sessionMismatch(c, m);
+    const sesName = t => t === 'tt' ? T('테이블 토픽', 'Table Topics') : t === 'ds' ? T('토론 세션', 'Discussion Session') : T('디베이트 세션', 'Debate Session');
+    const tplRow = tpls.length > 1 ? `<div class="f" style="font-size:13px;color:#52525B;margin:10px 0 6px">${T('아젠다 템플릿', 'Agenda template')}</div><div class="seg" style="margin-bottom:6px;flex-wrap:wrap;border-radius:22px">${tpls.map((t, i) => `<button class="${i === curT ? 'on' : ''}" style="flex:1 0 auto;white-space:nowrap;padding:0 14px" data-act="flowtpl" data-c="${c}" data-m="${mid}" data-v="${i}">${esc(t.name)}</button>`).join('')}</div>` : '';
+    const misRow = mis ? `<div class="row" style="gap:8px;margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:#FFF8E1"><div class="grow small">${T(`역할 예약에서 ${mis.types.map(sesName).join(', ')}을 켰는데 아젠다에는 없어요.`, `${mis.types.map(sesName).join(', ')} is on in role booking but not in the agenda.`)}</div>${mis.tpl !== undefined ? `<button class="btn sm" style="flex:none" data-act="flowtpl" data-c="${c}" data-m="${mid}" data-v="${mis.tpl}">${T(`'${esc(mis.name)}' 적용`, `Use '${esc(mis.name)}'`)}</button>` : ''}</div>` : '';
+    flowCard = `<div class="card"><div class="row between"><h2>${T('모임 순서', 'Program')}</h2><span class="xs muted">${T('종료 예정', 'Ends')} <b class="blue">${ed.end}</b></span></div>${tplRow}${misRow}<p class="xs muted" style="margin:4px 0 6px">${T('여기서 고친 내용이 이 모임의 최종 아젠다가 돼요. ≡를 꾹 눌러 세션을, ⠿를 꾹 눌러 줄을 옮겨요.', 'Edits here become this meeting\'s final agenda. Press and hold ≡ to move a session, ⠿ to move a line.')}</p>${ed.html}<div class="row end" style="margin-top:14px;gap:8px"><button class="btn sec sm" data-act="flowreset" data-c="${c}" data-m="${mid}">${T('템플릿으로 되돌리기', 'Reset to template')}</button><button class="btn sm" data-act="flowsave" data-c="${c}" data-m="${mid}" data-stay="1">${T('순서 저장', 'Save program')}</button></div></div>`;
   }
   return `${topbar(T('미리보기 · 내보내기', 'Preview & export'), `${meetingLabel(c, m)} · ${fmtDate(m.date)}`)}
   <div class="card"><div class="agwrap"><canvas id="agcanvas" width="1240" height="1754"></canvas></div><div class="row between" style="margin-top:12px;gap:8px"><div class="seg grow" style="max-width:320px">${['pdf', 'jpg', 'png', 'jpeg'].map(f => `<button class="${(S.dlFmt || 'pdf') === f ? 'on' : ''}" data-act="dlfmt" data-f="${f}" aria-pressed="${(S.dlFmt || 'pdf') === f}">${f.toUpperCase()}</button>`).join('')}</div><button class="btn red sm" style="flex:none" data-act="dl" data-f="${S.dlFmt || 'pdf'}" data-c="${c}" data-m="${mid}">${T('저장', 'Save')}</button></div></div>
@@ -1547,7 +1568,7 @@ document.addEventListener('click', async e => {
       case 'createmeeting': {
         const date = val('am_date'); if (!date) return; const rep = Number(S.draft.amRep || 0); const cnt = rep ? (S.draft.amCnt || 4) : 1; let no = val('am_no');
         const cl = S.clubs[c];
-        for (let i = 0; i < (rep ? cnt : 1); i++) { const d = parseD(date); d.setDate(d.getDate() + i * rep); await Store.set(`clubs/${c}/meetings/mt${uidGen()}`, { no: no ? String(Number(no) + i) : '', date: ymd(d), start: val('am_start') || cl.start, end: val('am_end') || cl.end, roles: {}, tts: [], status: 'open', flow: clone((tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), createdAt: Date.now() }); }
+        for (let i = 0; i < (rep ? cnt : 1); i++) { const d = parseD(date); d.setDate(d.getDate() + i * rep); await Store.set(`clubs/${c}/meetings/mt${uidGen()}`, { no: no ? String(Number(no) + i) : '', date: ymd(d), start: val('am_start') || cl.start, end: val('am_end') || cl.end, roles: {}, tts: [], status: 'open', flow: clone((tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), tpl: tplsOf(cl)[S.draft.amTpl || 0] ? (S.draft.amTpl || 0) : 0, sessions: sessionsForFlow({}, (tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), createdAt: Date.now() }); }
         S.sheet = null; toast(T('모임을 등록했어요', 'Meeting added')); break;
       }
       case 'editmeeting': { const m = getM(c, mid); S.sheet = () => `<h2>${T('날짜·회차 수정', 'Edit meeting')}</h2><div class="two" style="margin-top:12px"><label class="f">${T('날짜', 'Date')}<input class="inp" type="date" id="em_date" value="${esc(m.date)}"></label><label class="f">${T('회차', 'No.')}<input class="inp" id="em_no" value="${esc(m.no || '')}"></label></div><div class="two"><label class="f">${T('시작', 'Starts')}<input class="inp" type="time" id="em_start" value="${esc(m.start)}"></label><label class="f">${T('종료', 'Ends')}<input class="inp" type="time" id="em_end" value="${esc(m.end)}"></label></div><div class="two"><button class="btn red" data-act="delmeetingask" data-c="${c}" data-m="${mid}">${T('모임 삭제', 'Delete')}</button><button class="btn" data-act="savemeeting" data-c="${c}" data-m="${mid}">${T('저장', 'Save')}</button></div>`; render(); break; }
@@ -1654,7 +1675,7 @@ document.addEventListener('click', async e => {
         const p = parsePaste(c, S.draft.paste || ''); let target = mid;
         const data = { ...p.fields }; if (p.no) data.no = p.no;
         const roles = {}; for (const kk in p.roles) roles[kk] = p.roles[kk];
-        if (!target) { const cl = S.clubs[c]; let date = todayStr(); if (p.md) { const now = new Date(); const d = new Date(now.getFullYear(), p.md[0] - 1, p.md[1]); if (d < new Date(now.getFullYear(), now.getMonth() - 2, 1)) d.setFullYear(now.getFullYear() + 1); date = ymd(d); } target = 'mt' + uidGen(); await Store.set(mPath(c, target), { no: p.no || '', date, start: cl.start, end: cl.end, roles: {}, tts: [], status: 'open', flow: clone((tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), createdAt: Date.now() }); }
+        if (!target) { const cl = S.clubs[c]; let date = todayStr(); if (p.md) { const now = new Date(); const d = new Date(now.getFullYear(), p.md[0] - 1, p.md[1]); if (d < new Date(now.getFullYear(), now.getMonth() - 2, 1)) d.setFullYear(now.getFullYear() + 1); date = ymd(d); } target = 'mt' + uidGen(); await Store.set(mPath(c, target), { no: p.no || '', date, start: cl.start, end: cl.end, roles: {}, tts: [], status: 'open', flow: clone((tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), tpl: tplsOf(cl)[S.draft.amTpl || 0] ? (S.draft.amTpl || 0) : 0, sessions: sessionsForFlow({}, (tplsOf(cl)[S.draft.amTpl || 0] || tplsOf(cl)[0]).flow), createdAt: Date.now() }); }
         const m = getM(c, target) || {}; const merged = {};
         for (const kk in roles) { const prev = (m.roles || {})[kk] || {}; const r = roles[kk]; merged[kk] = r ? (roleType(kk) === 'sp' ? { ...(prev.mid === r.mid || (!r.mid && prev.name === r.name) ? prev : {}), ...r } : r) : null; }
         { let ses = sessionsOf(m); for (const [rk, ty] of [['dsm', 'ds'], ['dbm', 'db']]) if (roles[rk] && !ses.some(x => x.type === ty)) ses = [...ses, { id: ty, type: ty }]; if (ses !== sessionsOf(m)) data.sessions = ses; }
@@ -1665,7 +1686,16 @@ document.addEventListener('click', async e => {
       case 'demo': { try { if (el.dataset.v === '1') sessionStorage.setItem('toastmate-demo', '1'); else sessionStorage.removeItem('toastmate-demo'); } catch (e) {} location.hash = el.dataset.v === '1' ? 'summary' : ''; location.reload(); break; }
       case 'itemadd': { const b = S.draft.flow[Number(el.dataset.b)]; b.items = b.items || []; b.items.push({ text: '' }); keepInputs(render); const ins = document.querySelectorAll(`[data-item^="${el.dataset.b}:"]`); if (ins.length) ins[ins.length - 1].focus(); break; }
       case 'itemdel': { const b = S.draft.flow[Number(el.dataset.b)]; b.items.splice(Number(el.dataset.j), 1); keepInputs(render); break; }
-      case 'flowreset': { const cl = S.clubs[c] || {}; S.draft.flow = clone(cl.flow && cl.flow.length ? cl.flow : DEFAULT_FLOW()); render(); break; }
+      case 'flowreset': { const cl = S.clubs[c] || {}; const m = mid ? getM(c, mid) : null; const tpls = tplsOf(cl); const ti = m ? (S.draft.tplSel !== undefined ? S.draft.tplSel : tplIndexOf(c, m)) : -1; S.draft.flow = clone(ti >= 0 && tpls[ti] ? tpls[ti].flow : (cl.flow && cl.flow.length ? cl.flow : DEFAULT_FLOW())); render(); break; }
+      case 'flowtpl': {
+        const m = getM(c, mid); const tpls = tplsOf(S.clubs[c] || {}); const i = Number(el.dataset.v); const t = tpls[i]; if (!t) break;
+        const L = agLang(c); const saved = flowOf(c, m); const sv = flowNorm(saved, L); const custom = !tpls.some(x => flowNorm(x.flow, L) === sv);
+        const edited = S.draft.flow && flowNorm(S.draft.flow, L) !== sv;
+        if ((custom || edited) && !confirm(T(`지금 순서를 '${t.name}' 템플릿으로 바꿀까요? 이 모임에서 직접 고친 순서는 사라져요.`, `Replace this program with the '${t.name}' template? Your edits to this meeting's program will be lost.`))) break;
+        const f = clone(t.flow); const ses = sessionsForFlow(m, f);
+        await Store.update(mPath(c, mid), { flow: f, tpl: i, sessions: ses }); S.draft.flow = clone(f); S.draft.tplSel = i;
+        toast(T(`'${t.name}' 템플릿을 적용했어요`, `Applied '${t.name}'`)); render(); break;
+      }
       case 'flowdel': S.draft.flow.splice(Number(el.dataset.i), 1); keepInputs(render); break;
       case 'flowadd': { const ty = el.dataset.t; S.draft.flow.push({ id: uidGen(), type: ty, min: ty === 'break' ? 10 : ty === 'tt' ? 20 : 10, title: '' }); keepInputs(render); break; }
       case 'tplpick': case 'tpladd': case 'tpldel': {
@@ -1686,7 +1716,7 @@ document.addEventListener('click', async e => {
         const f = clone(S.draft.flow);
         if (el.dataset.template) { await Store.update('clubs/' + c, { flow: f }); toast(T('아젠다 템플릿을 저장했어요', 'Agenda template saved')); S.draft.flow = null; render(); break; }
         if (el.dataset.asdefault) { await Store.update('clubs/' + c, { flow: f }); }
-        await Store.update(mPath(c, mid), { flow: f }); toast(T('저장했어요', 'Saved')); S.draft = {}; S.view = 'export'; S.sub = { c, m: mid }; render(); break;
+        { const m = getM(c, mid); const patch = { flow: f, sessions: sessionsForFlow(m, f) }; if (S.draft.tplSel !== undefined) patch.tpl = S.draft.tplSel; await Store.update(mPath(c, mid), patch); } toast(T('저장했어요', 'Saved')); S.draft = {}; S.view = 'export'; S.sub = { c, m: mid }; render(); break;
       }
       case 'dl': {
         const cv = document.getElementById('agcanvas'); const m = getM(c, mid); const f = el.dataset.f; const base = `${clubName(c)}${m.no ? '_' + m.no : ''}_${m.date}_agenda`.replace(/[^\w가-힣.-]+/g, '_');
