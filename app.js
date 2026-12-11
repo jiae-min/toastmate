@@ -1,3 +1,5 @@
+// Folder the app is served from ('/' on Cloudflare Pages, '/toastmate/' on GitHub Pages)
+const BASE = (() => { try { const src = document.currentScript && document.currentScript.src; if (src) return new URL('.', src).pathname; } catch (e) {} return '/'; })();
 'use strict';
 /* ================= basics ================= */
 const $app = document.getElementById('app');
@@ -358,11 +360,73 @@ function render() {
   $app.innerHTML = page();
   if (S.view === S._lastView && S.sub === S._lastSub) window.scrollTo(0, sy); else window.scrollTo(0, 0);
   S._lastView = S.view; S._lastSub = S.sub;
+  syncUrl();
   afterRender();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) render(); }, 0));
 function toast(msg) { S.toastMsg = msg; scheduleRender(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toastMsg = ''; scheduleRender(); }, 2600); }
-function go(view, sub) { S.view = view; S.sub = sub || null; S.sheet = null; if (['home', 'meetings', 'log', 'summary', 'settings'].includes(view)) { try { history.replaceState(null, '', '#' + view); } catch (e) {} } render(); }
+function go(view, sub) { S.pick = null; S.route = null; S.view = view; S.sub = sub || null; S.sheet = null; render(); }
+
+/* ================= page addresses =================
+   /                              home        /meetings/  /log/  /profile/
+   /summary/total|2025|2026|…     summary     /settings/  /settings/<club-slug>
+   /role-signup/<club-slug>/<no>  book roles  /agenda/<club-slug>/<no>  preview & export
+   Other screens (paste, flow, reflect…) keep the address of the page they were opened from. */
+const slugify = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9가-힣]+/g, '-').replace(/^-+|-+$/g, '');
+const clubSlug = c => { const cl = S.clubs[c] || {}; return slugify(cl.slug) || slugify(cl.official) || slugify(cl.nick) || c; };
+function clubBySlug(x) {
+  const v = slugify(x); const ids = myClubIds();
+  return ids.find(c => c === x) || ids.find(c => clubSlug(c) === v) || ids.find(c => slugify(clubNick(c)) === v) || null;
+}
+const meetingSeg = (c, m) => m.no && meetingsOf(c).filter(x => String(x.no) === String(m.no)).length === 1 ? String(m.no) : m.id;
+function meetingBySeg(c, seg) { const ms = S.meetings[c]; if (!ms) return undefined; if (ms[seg]) return seg; const hit = Object.values(ms).filter(x => String(x.no) === String(seg)); return hit.length === 1 ? hit[0].id : null; }
+function routeOf() {
+  const v = S.view, sub = S.sub || {};
+  if (v === 'home') return '';
+  if (['meetings', 'log', 'settings', 'profile'].includes(v)) return v + '/';
+  if (v === 'summary') return 'summary/' + (S.year === 'all' ? 'total' : S.year);
+  if (v === 'clubset') return sub.c && S.clubs[sub.c] ? 'settings/' + encodeURIComponent(clubSlug(sub.c)) : null;
+  if (v === 'reserve' || v === 'export') { const m = sub.c && getM(sub.c, sub.m); return m ? (v === 'reserve' ? 'role-signup/' : 'agenda/') + encodeURIComponent(clubSlug(sub.c)) + '/' + encodeURIComponent(meetingSeg(sub.c, m)) : null; }
+  return null;
+}
+function syncUrl() {
+  if (S.needLogin || S.loading || S.route) return;
+  const r = routeOf(); if (r === null) return;
+  const want = BASE + r; if (location.pathname === want && !location.hash && !location.search) return;
+  try { history[S._routeReplace ? 'replaceState' : 'pushState'](null, '', want); } catch (e) {}
+  S._routeReplace = false;
+}
+function parseRoute() {
+  let p = location.pathname; if (p.startsWith(BASE)) p = p.slice(BASE.length);
+  p = p.replace(/(^|\/)index\.html$/, '').replace(/^\/+|\/+$/g, '');
+  const [a, b, c] = p.split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+  if (!a) { const h = (location.hash || '').slice(1); return { view: ['home', 'meetings', 'log', 'summary', 'settings'].includes(h) ? h : 'home' }; } // old #links
+  if (['meetings', 'log', 'settings', 'profile'].includes(a) && !b) return { view: a };
+  if (a === 'summary') return { view: 'summary', year: b === 'total' || b === 'all' ? 'all' : /^\d{4}$/.test(b || '') ? Number(b) : null };
+  if (a === 'settings') return { view: 'clubset', club: b };
+  if ((a === 'role-signup' || a === 'agenda') && b && c) return { view: a === 'agenda' ? 'export' : 'reserve', club: b, meeting: c };
+  if (a === 'role-signup' || a === 'agenda') return { view: 'meetings' };
+  return { view: 'home' };
+}
+function applyRoute(r) {
+  S.sheet = null; S.draft = {}; S.pick = null; S.sub = null; S.view = r.view;
+  if (r.view === 'summary' && r.year) S.year = r.year;
+  S.route = r.club ? { ...r, t0: Date.now() } : null;
+  if (r.club) S.backTo = r.view === 'clubset' ? 'settings' : 'meetings';
+}
+// Deep links wait for the club and its meetings to load. Returns true while still waiting.
+function resolveRoute() {
+  const r = S.route; if (!r) return false;
+  const late = Date.now() - r.t0 > 8000;
+  const fail = v => { S.route = null; S.view = v; S._routeReplace = true; return false; };
+  const c = clubBySlug(r.club);
+  if (!c) return late ? fail(r.view === 'clubset' ? 'settings' : 'meetings') : true;
+  if (r.view === 'clubset') { S.sub = { c }; S.route = null; return false; }
+  const mid = meetingBySeg(c, r.meeting);
+  if (mid === undefined) return late ? fail('meetings') : true;
+  if (!mid) return fail('meetings');
+  S.sub = { c, m: mid }; S.curClub = c; S.route = null; return false;
+}
 const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
 
 /* ================= icons ================= */
@@ -405,6 +469,7 @@ function page() {
   if (S.loading) return `<div class="main"><div class="empty-state" style="padding-top:30vh">${logoSvg(56)}<p>${T('불러오는 중…', 'Loading…')}</p></div></div>`;
   if (!S.me || !S.me.name) return onboardingProfile();
   if (!myClubIds().length && S.view !== 'clubjoin' && S.view !== 'clubnew') return `<div class="main">${clubJoin(true)}</div>${S.toastMsg ? `<div class="toast">${esc(S.toastMsg)}</div>` : ''}`;
+  if (resolveRoute()) { setTimeout(scheduleRender, 500); return `<div class="main"><div class="empty-state" style="padding-top:30vh">${logoSvg(56)}<p>${T('불러오는 중…', 'Loading…')}</p></div></div>`; }
   const views = { home: vHome, meetings: vMeetings, log: vLog, summary: vSummary, settings: vSettings, reserve: vReserve, paste: vPaste, flow: vFlow, export: vExport, reflect: vReflect, clubset: vClubSettings, clubjoin: () => clubJoin(false), clubnew: vClubNew, profile: vProfile, admins: vAdmins };
   const body = (views[S.view] || vHome)();
   const tabs = [['home', T('홈', 'Home')], ['meetings', T('모임', 'Meetings')], ['log', T('기록', 'Log')], ['summary', T('결산', 'Summary')], ['settings', T('설정', 'Settings')]];
@@ -651,6 +716,7 @@ function vReserve() {
   if (!m) return topbar(T('역할', 'Roles'), '') + `<div class="card empty-state">${T('모임을 찾을 수 없어요.', 'Meeting not found.')}</div>`;
   const off = isOfficer(c), mine = myRolesIn(c, m), final = m.status === 'final', locked = final && !off;
   const canTheme = off || mine.includes('tm'), canWod = off || mine.includes('gram');
+  const dnd = off && !locked; // officers drag names from the roster panel onto role rows
   const field = (f, label, can, sub) => `<div class="li"><div class="grow"><div class="xs blue" style="font-weight:700">${label}</div><div class="${m[f] ? '' : 'muted small'}">${m[f] ? esc(m[f]) : T('미정', 'TBD')}${sub && m[sub] ? `<span class="muted small"> · ${esc(m[sub])}</span>` : ''}</div></div>${can && !locked ? `<button class="ibtn tool" data-act="editfield" data-c="${c}" data-m="${mid}" data-f="${f}" aria-label="${m[f] ? T('수정', 'Edit') : T('추가', 'Add')}" title="${m[f] ? T('수정', 'Edit') : T('추가', 'Add')}">${IC.pen}</button>` : ''}</div>`;
   const row = (k, label, plain) => {
     const e = m.roles && m.roles[k]; const sp = roleType(k) === 'sp';
@@ -662,13 +728,14 @@ function vReserve() {
     if (off && !locked) right += `<button class="ibtn" style="background:#F2F3F5" data-act="assign" data-c="${c}" data-m="${mid}" data-k="${k}" aria-label="${T('담당자 바꾸기', 'Change assignee')}">${IC.pen}</button>`;
     const projLine = sp && e ? projText(e, true) : '';
     const sub = sp && e ? `<div class="xs muted" style="line-height:1.6">${[projLine ? esc(projLine) : T('[프로젝트 미정]', '[Project TBD]'), esc(e.title || T('[연설 제목 미정]', '[Title TBD]')), e.tmin ? `${e.tmin}–${e.tmax}${T('분', ' min')}` : T('[시간 미정]', '[Time TBD]')].join('<br>')}</div>` : '';
-    return `<div class="${plain ? 'rrow' : 'li'}" style="flex-wrap:wrap"><div class="grow row" style="gap:8px"><span class="small">${esc(label || roleName(k, m))}</span>${infoBtn}</div><div class="row">${right}</div>${sub ? `<div style="flex-basis:100%;margin-top:-6px">${sub}</div>` : ''}</div>`;
+    return `<div class="${plain ? 'rrow' : 'li'}${dnd ? ' drop' : ''}" style="flex-wrap:wrap"${dnd ? ` data-drop="${k}" data-c="${c}" data-m="${mid}"` : ''}><div class="grow row" style="gap:8px"><span class="small">${esc(label || roleName(k, m))}</span>${infoBtn}</div><div class="row">${right}</div>${sub ? `<div style="flex-basis:100%;margin-top:-6px">${sub}</div>` : ''}</div>`;
   };
   const ses = sessionsOf(m);
   const has = t => ses.some(x => x.type === t);
   const sesLabel = x => x.type === 'tt' ? T('주제 질문 세션', 'Table Topics Session') : x.type === 'ds' ? T('토론 세션', 'Discussion Session') : x.type === 'db' ? T('디베이트 세션', 'Debate Session') : (x.title || T('세션', 'Session'));
   return `${topbar(T('역할 예약하기', 'Book roles'), `${meetingLabel(c, m)} · ${fmtDate(m.date)} ${fmtTime(m.start)}`)}
   ${off ? `<div class="row wrap end offbar" style="gap:6px;padding:0 16px 12px"><button class="btn sec sm" data-act="openpaste" data-c="${c}" data-m="${mid}">${T('텍스트로 입력', 'Paste text')}</button><button class="btn sec sm" data-act="copytext" data-c="${c}" data-m="${mid}">${T('텍스트 반출', 'Copy text')}</button><button class="btn sec sm" data-act="openflow" data-c="${c}" data-m="${mid}">${T('아젠다 플로우', 'Agenda flow')}</button><button class="btn sm" data-act="openexport" data-c="${c}" data-m="${mid}">${T('미리보기 · 내보내기', 'Preview & export')}</button></div>` : ''}
+  ${dnd ? '<div class="rsv"><div class="rsv-main">' : ''}
   ${final ? `<div class="card infobox" style="padding:14px 16px;flex-direction:row;align-items:center"><span class="small blue grow">${T('확정된 모임이에요. 기록에 반영됐어요.', 'This meeting is finalized and recorded.')}</span>${off ? `<button class="btn sec sm" data-act="unfinal" data-c="${c}" data-m="${mid}">${T('확정 취소', 'Reopen')}</button>` : ''}</div>` : ''}
   <div class="card"><h2>${T('모임 정보', 'Meeting info')}</h2><div class="list">${(() => { const any = m.theme || m.tq; return `<div class="li"><div class="grow"><div class="xs blue" style="font-weight:700">${T('테마 & 테마 질문', 'Theme & Theme Question')}</div>${any ? `<div style="line-height:1.6">${m.theme ? esc(m.theme) : `<span class="muted small">${T('[테마 미정]', '[Theme TBD]')}</span>`}<br><span class="${m.tq ? 'small' : 'muted small'}">${m.tq ? esc(m.tq) : T('[테마 질문 미정]', '[Theme Question TBD]')}</span></div>` : `<div class="muted small">${T('미정', 'TBD')}</div>`}</div>${canTheme && !locked ? `<button class="ibtn tool" data-act="editfield" data-c="${c}" data-m="${mid}" data-f="themeq" aria-label="${any ? T('수정', 'Edit') : T('추가', 'Add')}" title="${any ? T('수정', 'Edit') : T('추가', 'Add')}">${IC.pen}</button>` : ''}</div>`; })()}${field('wod', T('오늘의 단어', 'Word of the Day'), canWod, 'wodMeaning')}</div></div>
   <div class="card"><h2>${T('진행 · 평가', 'Leaders')}</h2><div class="list">${['tm', 'ge'].map(k => row(k)).join('')}</div></div>
@@ -676,7 +743,51 @@ function vReserve() {
   <div class="list" style="margin-top:6px">${ses.length ? ses.map(x => `<div class="li" style="flex-wrap:wrap;border:0;padding:6px 0 0;min-height:0"><span class="xs blue grow" style="font-weight:700">${esc(sesLabel(x))}</span>${(x.type === 'ds' || x.type === 'db') ? (() => { const tf = x.type + 'Topic'; const can = (off || isMine(c, m.roles && m.roles[sessionKey(x)])) && !locked; return `<div style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin-top:4px"><div class="grow small ${m[tf] ? '' : 'muted'}">${m[tf] ? esc(m[tf]) : T('주제 미정', 'Topic TBD')}</div>${can ? `<button class="ibtn tool" data-act="editfield" data-c="${c}" data-m="${mid}" data-f="${tf}" aria-label="${T('주제 수정', 'Edit topic')}" title="${T('주제 수정', 'Edit topic')}">${IC.pen}</button>` : ''}</div>`; })() : ''}${off && !locked && x.type === 'custom' ? `<button class="xs muted" style="border:0;background:none;cursor:pointer" data-act="sessdel" data-c="${c}" data-m="${mid}" data-id="${esc(x.id)}">${T('삭제', 'Remove')}</button>` : ''}</div>${row(sessionKey(x))}`).join('') : `<div class="empty-state">${T('이번 모임에는 세션이 없어요.', 'No sessions this meeting.')}</div>`}</div></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('연설', 'Speeches')}</h2>${[1, 2, 3].map(n => `<div style="display:flex;gap:12px;padding:6px 0;${n > 1 ? 'border-top:1px solid #E6E9EB' : ''}"><span class="num">${n}</span><div class="grow">${row('sp' + n, typeName('sp'), true)}${row('ev' + n, typeName('ev'), true)}</div></div>`).join('')}</div>
   <div class="card"><h2>${T('기능 역할', 'Functionaries')}</h2><div class="list">${['timer', 'gram', 'ah'].map(k => row(k)).join('')}</div></div>
-`;
+  ${dnd ? `</div>${rosterPanel(c, mid)}</div>` : ''}`;
+}
+/* ---------- roster panel: drag a member/guest name onto a role row (officers) ---------- */
+// Saved guest names live on the club (clubs/<id>.guests). Until a club has saved any,
+// the list is seeded from guests who already appear in its meetings.
+function guestsOf(c) {
+  const cl = S.clubs[c] || {};
+  if (Array.isArray(cl.guests)) return cl.guests.slice();
+  const seen = new Map(); const add = e => { const n = e && !e.mid && e.name ? String(e.name).trim() : ''; if (n && !seen.has(norm(n))) seen.set(norm(n), n); };
+  for (const m of meetingsOf(c)) { Object.values(m.roles || {}).forEach(add); (m.tts || []).forEach(add); }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+async function rememberGuest(c, name) {
+  const n = String(name || '').trim(); if (!n || !isOfficer(c)) return;
+  const list = guestsOf(c); if (list.some(x => norm(x) === norm(n))) { if (!Array.isArray((S.clubs[c] || {}).guests)) await Store.update('clubs/' + c, { guests: list }); return; }
+  await Store.update('clubs/' + c, { guests: [...list, n] });
+}
+// who: { id } for a roster member, { name } for a guest
+async function assignRole(c, mid, k, who) {
+  const m = getM(c, mid); if (!m) return;
+  const prev = (m.roles && m.roles[k]) || {};
+  const keep = roleType(k) === 'sp' ? { title: prev.title || '', path: prev.path || '', level: prev.level || '', sub: prev.sub || '', project: prev.project || '', tmin: prev.tmin || 5, tmax: prev.tmax || 7 } : {};
+  const entry = who.id ? { mid: who.id, ...keep } : { mid: '', name: who.name, ...keep };
+  await Store.update(`clubs/${c}/meetings/${mid}`, { roles: { [k]: entry } });
+  if (!who.id) await rememberGuest(c, who.name).catch(() => {});
+  const nm = who.id ? ((S.members[c] || {})[who.id] || {}).name : who.name;
+  toast(T(`${nm} → ${roleName(k, m)}`, `${nm} → ${roleName(k, m)}`));
+}
+function rosterPanel(c, mid) {
+  const m = getM(c, mid);
+  const used = new Set(Object.values((m && m.roles) || {}).filter(Boolean).map(e => e.mid ? 'm:' + e.mid : 'g:' + norm(e.name)));
+  const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, name: x.name || '' })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
+  const gs = guestsOf(c);
+  const tab = S.rtab === 'g' ? 'g' : 'm'; const open = S.rosterOpen !== false;
+  const pick = S.pick || {};
+  const chip = (kind, key, label, extra) => `<span class="rchip${used.has(kind + ':' + (kind === 'g' ? norm(key) : key)) ? ' used' : ''}${pick.kind === kind && pick.key === key ? ' on' : ''}" data-rkind="${kind}" data-rkey="${esc(key)}" role="button" tabindex="0">${esc(label)}${extra || ''}</span>`;
+  return `<aside class="roster ${open ? 'open' : ''}" data-c="${c}" data-m="${mid}">
+    <div class="rhead"><div class="seg rtabs" id="rtabs">${[['m', T('멤버', 'Members'), ms.length], ['g', T('게스트', 'Guests'), gs.length]].map(([v, l, n]) => `<button class="${tab === v ? 'on' : ''}" data-act="rtab" data-v="${v}">${l} <span class="rcount">${n}</span></button>`).join('')}</div><button class="ibtn rfold" data-act="rfold" aria-label="${open ? T('목록 접기', 'Hide list') : T('목록 펼치기', 'Show list')}">${open ? '▾' : '▴'}</button></div>
+    <div class="rpages" id="rpages">
+      <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips">${ms.length ? ms.map(x => chip('m', x.id, x.name)).join('') : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
+      <section class="rpage" data-page="g"><h3 class="rtitle">${T('게스트', 'Guests')}</h3><div class="rchips">${gs.length ? gs.map(n => chip('g', n, n, `<button class="rx" data-act="delguest" data-c="${c}" data-v="${esc(n)}" aria-label="${T('목록에서 빼기', 'Remove from list')}">${IC.x}</button>`)).join('') : `<span class="xs muted">${T('저장된 게스트가 없어요.', 'No saved guests yet.')}</span>`}</div>
+        <div class="row radd"><input class="inp" id="rg_new" placeholder="${T('새 게스트 이름', 'New guest name')}" enterkeyhint="done"><button class="btn sm" data-act="addguest" data-c="${c}">${T('추가', 'Add')}</button></div></section>
+    </div>
+    <p class="xs muted rhint">${pick.kind ? T('넣을 역할 줄을 눌러 주세요', 'Now tap a role row') : T('이름을 끌어다 역할 줄에 놓으세요 · 회색은 이미 역할이 있는 사람', 'Drag a name onto a role · grey = already has a role')}</p>
+  </aside>`;
 }
 function speechSheet(c, mid, k) {
   return () => {
@@ -1027,14 +1138,14 @@ function chatText(c, m) {
   if (club.maps && club.maps.kakao) out.push(club.maps.kakao);
   const fee = club.fee || {};
   if (fee.on) { out.push('', `${fee.target === 'all' ? L('회비', 'Fee') : L('게스트 회비', 'Guest fee')}: ${fee.amount || ''}`); const acc = [fee.bank, fee.account, fee.holder].filter(Boolean).join(' '); if (acc) out.push(`${L('계좌', 'Account')}: ${acc}`); }
-  out.push('---', `${L('테마', 'Theme')}: ${m.theme || ''}`, `${L('테마 질문', 'Theme Question')}: ${m.tq || ''}`, '', `${L('오늘의 단어', 'WOD')}: ${m.wod || ''}`);
+  out.push('—', `${L('테마', 'Theme')}: ${m.theme || ''}`, `${L('테마 질문', 'Theme Question')}: ${m.tq || ''}`, '', `${L('오늘의 단어', 'WOD')}: ${m.wod || ''}`);
   if (m.wodMeaning) out.push(m.wodMeaning);
   if (m.wodExample) out.push(m.wodExample);
-  out.push('---', `${L('진행자', 'Toastmaster')}: ${nm('tm')}`, `${L('총평가자', 'General Evaluator')}: ${nm('ge')}`);
+  out.push('—', `${L('진행자', 'Toastmaster')}: ${nm('tm')}`, `${L('총평가자', 'General Evaluator')}: ${nm('ge')}`);
   for (const x of sessionsOf(m)) { const k = sessionKey(x); out.push(`${x.type === 'tt' ? L('주제 질문 세션 진행자', 'Table Topics Master') : x.type === 'ds' ? L('토론 세션 진행자', 'Discussion Session Master') : x.type === 'db' ? L('디베이트 세션 진행자', 'Debate Session Master') : (x.title || '') + L(' 진행자', ' Leader')}: ${nm(k)}`); const tp = x.type === 'ds' ? m.dsTopic : x.type === 'db' ? m.dbTopic : ''; if (tp) out.push(`${L('주제', 'Topic')}: ${tp}`); }
-  out.push('---');
+  out.push('—');
   [1, 2, 3].forEach(n => { if (n > 1) out.push(''); out.push(`${L('발표자', 'Speaker')} ${n}: ${nm('sp' + n)}`, `${L('평가자', 'Evaluator')} ${n}: ${nm('ev' + n)}`); });
-  out.push('---', `${L('시간지기', 'Timer')}: ${nm('timer')}`, `${L('어법지기', 'Grammarian')}: ${nm('gram')}`, `${L('어지기', 'Ah-Counter')}: ${nm('ah')}`);
+  out.push('—', `${L('시간지기', 'Timer')}: ${nm('timer')}`, `${L('어법지기', 'Grammarian')}: ${nm('gram')}`, `${L('어지기', 'Ah-Counter')}: ${nm('ah')}`);
   return out.join('\n');
 }
 function diffText(c, m) {
@@ -1431,6 +1542,7 @@ function vClubSettings() {
   ${fee.on ? `<div class="row between" style="margin-bottom:10px"><span class="small muted">${T('회비 대상', 'Who pays')}</span><div class="seg" style="width:180px"><button class="${fee.target !== 'all' ? 'on' : ''}" data-act="fee" data-k="target" data-v="guest">${T('게스트만', 'Guests')}</button><button class="${fee.target === 'all' ? 'on' : ''}" data-act="fee" data-k="target" data-v="all">${T('전체', 'Everyone')}</button></div></div><div class="two"><label class="f">${T('은행명', 'Bank')}<input class="inp" id="f_bank" value="${esc(fee.bank || '')}"></label><label class="f">${T('예금주', 'Holder')}<input class="inp" id="f_holder" value="${esc(fee.holder || '')}"></label></div><div class="two"><label class="f">${T('계좌번호', 'Account')}<input class="inp" id="f_acc" value="${esc(fee.account || '')}"></label><label class="f">${T('회비 금액', 'Amount')}<input class="inp" id="f_amt" value="${esc(fee.amount || '')}" placeholder="${T('금액을 입력하세요 (예: 5,000원)', 'Enter amount (e.g. 5,000 KRW)')}"></label></div>` : ''}
   ${(() => { const lg = S.draft.logo !== undefined ? S.draft.logo : (cl.logo || ''); return `<div class="f" style="margin-top:22px"><div style="margin-bottom:6px">${T('아젠다 로고', 'Agenda logo')}</div><div class="row" style="gap:10px">${lg ? `<img src="${esc(lg)}" alt="" width="56" height="56" style="border-radius:12px;object-fit:contain;background:#F2F3F5">` : `<img src="assets/toastmasters-logo.png" alt="" width="56" height="56" style="border-radius:12px;object-fit:contain;background:#F2F3F5"><span class="xs muted grow">${T('기본 로고', 'Default logo')}</span>`}<label class="btn tint sm" style="flex:none;cursor:pointer">${lg ? T('바꾸기', 'Change') : T('올리기', 'Upload')}<input type="file" id="c_logo_file" accept="image/png,image/jpeg,image/webp" style="display:none"></label>${lg ? `<button class="btn sec sm" style="flex:none" data-act="logodel">${T('삭제', 'Remove')}</button>` : ''}</div>${S.draft.logo !== undefined && S.draft.logo !== (cl.logo || '') ? `<p class="xs blue" style="margin:6px 0 0">${T('아래 저장을 눌러야 반영돼요.', 'Press Save below to apply.')}</p>` : ''}<p class="xs muted" style="margin:6px 0 0">${T('로고를 따로 올리지 않으면 토스트마스터즈 로고가 들어가요.', 'Without an upload, the Toastmasters logo is used.')}</p></div>`; })()}
   <p class="xs muted" style="margin:6px 0 16px">${T('클럽 미션은 클럽 언어에 맞춰 아젠다에 자동으로 들어가요.', 'The club mission is added automatically in the club language.')}</p>
+  <label class="f">${T('페이지 주소', 'Page address')}<div class="pfx"><span>/settings/</span><input class="inp" id="f_slug" value="${esc(clubSlug(c))}" autocapitalize="off" spellcheck="false"></div><span class="xs muted">${T('영문 소문자·숫자·하이픈(-)으로 바뀌어요. 역할 예약·아젠다 주소에도 쓰여요.', 'Lowercase letters, numbers and hyphens. Also used in role-signup and agenda links.')}</span></label>
   <div><button class="btn block" data-act="saveclub" data-c="${c}">${T('저장', 'Save')}</button></div></div>
   ${(() => { const tpls = S.draft.tpls || (S.draft.tpls = clone(tplsOf(cl))); const ti = Math.min(S.draft.tplIdx || 0, tpls.length - 1); if (!S.draft.flow) S.draft.flow = clone(tpls[ti].flow); const ed = flowEditor(S.draft.flow, null, cl.start || '19:30', (cl.langs || ['ko'])[0] === 'en' ? 'en' : 'ko'); return `<div class="card"><h2>${T('아젠다 템플릿', 'Agenda template')}</h2><div class="row" style="gap:6px;margin:10px 0 8px"><div class="seg grow">${tpls.map((t, i) => `<button class="${i === ti ? 'on' : ''}" data-act="tplpick" data-v="${i}">${esc(t.name)}</button>`).join('')}</div>${tpls.length < 3 ? `<button class="btn tint sm" style="flex:none" data-act="tpladd">+ ${T('추가', 'Add')}</button>` : ''}</div><div class="row" style="gap:6px;margin-bottom:8px"><label class="f grow" style="margin:0">${T('템플릿 이름', 'Template name')}<input class="inp" id="tpl_name" maxlength="24" value="${esc(tpls[ti].name)}"></label>${tpls.length > 1 ? `<button class="ibtn tool red" style="align-self:flex-end;margin-bottom:4px" data-act="tpldel" aria-label="${T('템플릿 삭제', 'Delete template')}" title="${T('템플릿 삭제', 'Delete template')}">${IC.trash}</button>` : ''}</div><p class="xs muted" style="margin:4px 0 8px">${T('새 모임을 등록할 때 이 순서가 기본으로 들어가요. ≡를 꾹 눌러 위아래로 옮겨요. 연설·평가 세션 시간은 모임마다 발표자 수에 맞춰 자동 계산돼요.', 'New meetings start with this order. Press and hold ≡ to move. Speech and evaluation times adjust to each meeting.')} ${T('종료 예정', 'Ends at')} <b class="blue">${ed.end}</b></p>${ed.html}<div style="margin-top:14px"><button class="btn block" data-act="tplsave" data-c="${c}">${T('템플릿 저장', 'Save template')}</button></div></div>`; })()}
   ${Store.supa ? joinSettingsCard(c, cl) : ''}
@@ -1501,7 +1613,7 @@ document.addEventListener('click', async e => {
       case 'sessdel': { const m = getM(c, mid); const id = el.dataset.id; await Store.update(mPath(c, mid), { sessions: sessionsOf(m).filter(x => x.id !== id), roles: { ['cs' + id]: null } }); break; }
       case 'copyaddr': await copy(S.clubs[c].address || ''); break;
       case 'authmode': S.authMode = el.dataset.v; render(); break;
-      case 'login': { try { sessionStorage.setItem('toastmate-auth', S.authMode === 'signup' ? 'signup' : 'signin'); } catch (x) {} const { error } = await Store.supa.auth.signInWithOAuth({ provider: el.dataset.p, options: { redirectTo: location.origin + location.pathname } }); if (error) toast(T('로그인을 시작하지 못했어요', 'Could not start sign-in')); break; }
+      case 'login': { try { sessionStorage.setItem('toastmate-auth', S.authMode === 'signup' ? 'signup' : 'signin'); if (location.pathname !== BASE) sessionStorage.setItem('toastmate-route', location.pathname); } catch (x) {} const { error } = await Store.supa.auth.signInWithOAuth({ provider: el.dataset.p, options: { redirectTo: location.origin + BASE } }); if (error) toast(T('로그인을 시작하지 못했어요', 'Could not start sign-in')); break; }
       case 'logout': await Store.supa.auth.signOut(); location.replace(location.pathname); break;
       case 'back': if (S.view === 'reflect' && S.draft.refl && !S.draft.rdone && (!S.draft.redit || S.draft.rdirty)) { reflKeep(); rDraftSave(); } S.draft = {}; S.sheet = null; go(S.backTo || 'home'); break;
       case 'closesheet': S.sheet = null; S.draft.sp = null; render(); break;
@@ -1544,9 +1656,13 @@ document.addEventListener('click', async e => {
       }
       case 'cancelask': S.sheet = confirmSheet(T(`${roleName(k, getM(c, mid))} 예약을 취소할까요?`, `Cancel ${roleName(k, getM(c, mid))}?`), T('다른 멤버가 바로 예약할 수 있게 돼요.', 'Others can book it right away.'), T('예약 취소', 'Cancel booking'), 'cancel', { c, m: mid, k }, true); render(); break;
       case 'cancel': await Store.update(mPath(c, mid), { roles: { [k]: null } }); S.sheet = null; toast(T('취소했어요', 'Cancelled')); break;
+      case 'rtab': { const v = el.dataset.v === 'g' ? 'g' : 'm'; if (S.rtab === v && S.rosterOpen !== false && window.innerWidth < 900) S.rosterOpen = false; else { S.rtab = v; S.rosterOpen = true; } S._rscroll = true; render(); break; }
+      case 'rfold': S.rosterOpen = S.rosterOpen === false; render(); break;
+      case 'addguest': { const n = val('rg_new'); if (!n) return; const list = guestsOf(c); if (list.some(x => norm(x) === norm(n))) { toast(T('이미 목록에 있어요', 'Already on the list')); return; } await Store.update('clubs/' + c, { guests: [...list, n] }); const i = document.getElementById('rg_new'); if (i) { i.value = ''; i.blur(); } S.rtab = 'g'; toast(T('게스트를 추가했어요', 'Guest added')); render(); break; }
+      case 'delguest': { e.stopPropagation(); const n = el.dataset.v; await Store.update('clubs/' + c, { guests: guestsOf(c).filter(x => x !== n) }); if (S.pick && S.pick.key === n) S.pick = null; render(); break; }
       case 'assign': S.sheet = memberPicker(c, mid, k); render(); break;
       case 'setrole': { const id = el.dataset.id; const m = getM(c, mid); const prev = (m.roles && m.roles[k]) || {}; const keep = roleType(k) === 'sp' ? { title: prev.title || '', path: prev.path || '', level: prev.level || '', sub: prev.sub || '', project: prev.project || '', tmin: prev.tmin || 5, tmax: prev.tmax || 7 } : {}; await Store.update(mPath(c, mid), { roles: { [k]: id ? { mid: id, ...keep } : null } }); S.sheet = null; render(); break; }
-      case 'setguest': { const n = val('guestname'); if (!n) return; await Store.update(mPath(c, mid), { roles: { [k]: { name: n } } }); S.sheet = null; render(); break; }
+      case 'setguest': { const n = val('guestname'); if (!n) return; await Store.update(mPath(c, mid), { roles: { [k]: { mid: '', name: n } } }); rememberGuest(c, n).catch(() => {}); S.sheet = null; render(); break; }
       case 'ttsme': { const m = getM(c, mid); const me = myMember(c); let list = (m.tts || []).filter(x => x.mid !== me.id); if (el.dataset.on === '1') list.push({ mid: me.id }); await Store.update(mPath(c, mid), { tts: list }); break; }
       case 'ttsdel': { const m = getM(c, mid); const list = (m.tts || []).slice(); list.splice(Number(el.dataset.i), 1); await Store.update(mPath(c, mid), { tts: list }); break; }
       case 'ttsadd': S.sheet = () => { const m = getM(c, mid); const have = new Set((m.tts || []).map(x => x.mid)); return `<h2>${T('주제 질문 발표자 추가', 'Add TT speakers')}</h2><div class="row wrap" style="margin-top:12px">${Object.values(S.members[c] || {}).map(mm => `<button class="chip ${have.has(mm.id) ? 'on' : ''}" data-act="ttstoggle" data-c="${c}" data-m="${mid}" data-id="${mm.id}">${esc(mm.name)}</button>`).join('')}</div><button class="btn block" style="margin-top:14px" data-act="closesheet">${T('완료', 'Done')}</button>`; }; render(); break;
@@ -1737,6 +1853,7 @@ document.addEventListener('click', async e => {
         const data = readClubFields(S.clubs[c]); const fee = S.draft.fee || {}; const g = id => document.getElementById(id);
         if (g('f_bank')) Object.assign(fee, { bank: val('f_bank'), holder: val('f_holder'), account: val('f_acc'), amount: val('f_amt') });
         const extra = {}; if (S.draft.logo !== undefined) extra.logo = S.draft.logo;
+        if (g('f_slug')) { const sl = slugify(val('f_slug')); if (sl && Object.keys(S.clubs).some(x => x !== c && clubSlug(x) === sl)) { toast(T('다른 클럽이 쓰는 주소예요', 'Another club uses this address')); return; } if (sl) extra.slug = sl; }
         await Store.update('clubs/' + c, { ...data, fee, ...extra }); S.draft.logo = undefined; toast(T('저장했어요', 'Saved')); break;
       }
       case 'addmem': { const n = val('newmem'); if (!n) return; await Store.set(`clubs/${c}/members/m${uidGen()}`, { name: n, uid: '', officer: false, position: '' }); document.getElementById('newmem').value = ''; break; }
@@ -1841,6 +1958,72 @@ function reflFill() { if (document.activeElement) document.activeElement.blur();
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.drag-h, .drag-i')) e.preventDefault(); });
 })();
+/* roster panel: drag (mouse: move; touch: press and hold), or tap a name then a role row */
+(function initRosterDrag() {
+  let st = null, ghost = null, over = null, raf = 0, lastY = 0, suppressClick = 0, sw = null;
+  const target = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('[data-drop]') : null; };
+  const setOver = t => { if (over === t) return; if (over) over.classList.remove('dropon'); over = t; if (over) over.classList.add('dropon'); };
+  const stopScroll = () => { cancelAnimationFrame(raf); raf = 0; };
+  const autoScroll = () => {
+    if (!st || !st.active) return stopScroll();
+    const panel = document.querySelector('.roster'); const bottom = panel && window.innerWidth < 900 ? panel.getBoundingClientRect().top : window.innerHeight;
+    let dy = 0; if (lastY < 90) dy = -Math.ceil((90 - lastY) / 6); else if (lastY > bottom - 40 && lastY < bottom + 4) dy = Math.ceil((lastY - (bottom - 40)) / 5); // just above the panel, not inside it
+    // scroll only after the finger rests at an edge for a moment, so passing through doesn't move the page
+    if (dy) { if (!st.edge) st.edge = Date.now(); if (Date.now() - st.edge > 350) { window.scrollBy(0, dy); setOver(target(st.x, lastY)); } } else st.edge = 0;
+    raf = requestAnimationFrame(autoScroll);
+  };
+  const move = (x, y) => { st.x = x; lastY = y; if (ghost) ghost.style.transform = `translate(${x}px, ${y}px) translate(-50%, -130%)`; setOver(target(x, y)); };
+  const begin = () => {
+    st.active = true; st.chip.classList.add('lift');
+    ghost = st.chip.cloneNode(true); ghost.classList.add('rghost'); ghost.classList.remove('lift', 'used', 'on'); ghost.querySelectorAll('.rx').forEach(x => x.remove()); document.body.appendChild(ghost);
+    document.body.classList.add('rdragging'); move(st.x, st.y);
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) {}
+    raf = requestAnimationFrame(autoScroll);
+  };
+  document.addEventListener('pointerdown', e => {
+    const tabs = e.target.closest && e.target.closest('.rhead'); if (tabs) sw = { x: e.clientX, y: e.clientY };
+    const chip = e.target.closest && e.target.closest('.rchip'); if (!chip || e.target.closest('.rx') || e.button > 0) return;
+    st = { chip, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', active: false, timer: 0 };
+    if (st.touch) st.timer = setTimeout(() => { if (st && !st.active) begin(); }, 260);
+    else e.preventDefault();
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    if (!st.active) {
+      const d = Math.hypot(e.clientX - st.x0, e.clientY - st.y0);
+      if (st.touch) { if (d > 8) { clearTimeout(st.timer); st = null; } return; } // finger moved before the hold: let the list scroll
+      if (d < 5) return; st.x = e.clientX; st.y = e.clientY; begin();
+    }
+    e.preventDefault(); move(e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener('touchmove', e => { if (st && st.active) e.preventDefault(); }, { passive: false });
+  const finish = async (e, cancel) => {
+    if (sw && e && !cancel) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick = Date.now(); S.rtab = S.rtab === 'g' ? 'm' : 'g'; S.rosterOpen = true; render(); return; } } else sw = null;
+    if (!st || (e && e.pointerId !== st.id)) return;
+    const s0 = st; st = null; clearTimeout(s0.timer); stopScroll();
+    if (!s0.active) return; // a tap: the click handler below picks the name
+    s0.chip.classList.remove('lift'); if (ghost) ghost.remove(); ghost = null; document.body.classList.remove('rdragging');
+    const t = cancel ? null : over; setOver(null); suppressClick = Date.now();
+    if (!t) return;
+    S.pick = null;
+    const who = s0.chip.dataset.rkind === 'm' ? { id: s0.chip.dataset.rkey } : { name: s0.chip.dataset.rkey };
+    try { await assignRole(t.dataset.c, t.dataset.m, t.dataset.drop, who); } catch (x) {}
+  };
+  document.addEventListener('pointerup', e => finish(e, false)); document.addEventListener('pointercancel', e => finish(e, true));
+  document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.rchip')) e.preventDefault(); });
+  document.addEventListener('click', e => { if (Date.now() - suppressClick < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('click', async e => {
+    const chip = e.target.closest && e.target.closest('.rchip');
+    if (chip) { if (e.target.closest('.rx')) return; const k = { kind: chip.dataset.rkind, key: chip.dataset.rkey }; S.pick = S.pick && S.pick.kind === k.kind && S.pick.key === k.key ? null : k; render(); return; }
+    if (!S.pick || S.view !== 'reserve') return;
+    const row = e.target.closest && e.target.closest('[data-drop]');
+    if (row && !e.target.closest('button,a,input,select')) { const p = S.pick; S.pick = null; try { await assignRole(row.dataset.c, row.dataset.m, row.dataset.drop, p.kind === 'm' ? { id: p.key } : { name: p.key }); } catch (x) {} render(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'rg_new' && !e.isComposing) { e.preventDefault(); const b = document.querySelector('[data-act="addguest"]'); if (b) b.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('rchip')) { e.preventDefault(); e.target.click(); }
+  });
+})();
 function keepSpeech() { const d = S.draft.sp; if (!d) return; const g = id => document.getElementById(id); if (g('sp_title')) { d.title = val('sp_title'); d.path = val('sp_path');  d.project = val('sp_proj'); } if (g('sp_tmin')) { d.tmin = Number(val('sp_tmin')) || d.tmin; d.tmax = Number(val('sp_tmax')) || d.tmax; } }
 function keepInputs(after) { const vals = {}; $app.querySelectorAll('input[id]:not([type=file]),select[id],textarea[id]').forEach(i => vals[i.id] = i.value); if (after) { if (document.activeElement) document.activeElement.blur(); after(); for (const id in vals) { const i = document.getElementById(id); if (i && i.value !== vals[id]) i.value = vals[id]; } } }
 async function joinClub(c) {
@@ -1863,6 +2046,7 @@ async function joinClub(c) {
 function afterRender() {
   document.querySelectorAll('.segfade').forEach(w => { const sc = w.querySelector('.segs'); if (!sc) return; const upd = () => w.classList.toggle('end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2); const on = sc.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > sc.clientWidth) sc.scrollLeft = on.offsetLeft - 40; upd(); sc.addEventListener('scroll', upd, { passive: true }); });
   { const wc = document.getElementById('wrapcv'); if (wc) { drawWrapped(wc); (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (document.getElementById('wrapcv') === wc) drawWrapped(wc); }); if (!appLogoImg.complete) appLogoImg.onload = () => drawWrapped(wc); } }
+  { const pg = document.getElementById('rpages'); if (pg) { pg.scrollLeft = S.rtab === 'g' && window.innerWidth < 900 ? pg.scrollWidth : 0; let t = null; pg.addEventListener('scroll', () => { if (window.innerWidth >= 900) return; clearTimeout(t); t = setTimeout(() => { const v = pg.scrollLeft > pg.clientWidth / 2 ? 'g' : 'm'; if (v === S.rtab || (v === 'm' && !S.rtab)) return; S.rtab = v; document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }, 90); }, { passive: true }); } }
   if (S._keep) { for (const id in S._keep) { const i = document.getElementById(id); if (i) i.value = S._keep[id]; } S._keep = null; }
   if (S.view === 'export' && S.sub) { const cv = document.getElementById('agcanvas'); const m = getM(S.sub.c, S.sub.m); if (cv && m) { const draw = () => drawAgenda(cv, S.sub.c, m); draw(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(draw); const lg = clubLogo(S.sub.c); if (lg && !lg.complete) lg.onload = draw; } }
 }
@@ -1893,7 +2077,8 @@ async function boot() {
   render();
   await Store.init();
   if (S.needLogin) { S.loading = false; render(); return; }
-  const h = (location.hash || '').slice(1); if (['home', 'meetings', 'log', 'summary', 'settings'].includes(h)) S.view = h;
+  { let saved = null; try { saved = sessionStorage.getItem('toastmate-route'); sessionStorage.removeItem('toastmate-route'); } catch (e) {} if (saved && saved.startsWith(BASE) && location.pathname === BASE && !location.hash) try { history.replaceState(null, '', saved); } catch (e) {} }
+  S._routeReplace = true; applyRoute(parseRoute());
   const loadTimer = setTimeout(() => { S.loading = false; S.offline = S.mode === 'shared'; render(); }, 10000);
   let gotMe = false, gotClubs = false;
   const done = () => { if (gotMe && gotClubs) { clearTimeout(loadTimer); S.loading = false; scheduleRender(); } };
@@ -1903,6 +2088,7 @@ async function boot() {
   watchMyReqs();
   Store.onCol('events', docs => { S.events = Object.fromEntries(docs.map(d => [d.id, d])); scheduleRender(); });
   Store.onCol('data/users/' + S.uid, docs => { S.refl = Object.fromEntries(docs.map(d => [d.id, d])); scheduleRender(); });
+  window.addEventListener('popstate', () => { S._routeReplace = true; applyRoute(parseRoute()); render(); });
   window.addEventListener('hashchange', () => { const h2 = (location.hash || '').slice(1); if (['home', 'meetings', 'log', 'summary', 'settings'].includes(h2) && h2 !== S.view) go(h2); });
 }
 boot();
