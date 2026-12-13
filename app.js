@@ -775,7 +775,7 @@ async function assignRole(c, mid, k, who) {
 function rosterPanel(c, mid) {
   const m = getM(c, mid);
   const used = new Set(Object.values((m && m.roles) || {}).filter(Boolean).map(e => e.mid ? 'm:' + e.mid : 'g:' + norm(e.name)));
-  const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, name: x.name || '' })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
+  const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, name: x.name || '', officer: !!x.officer })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
   const gs = guestsOf(c);
   const tab = S.rtab === 'g' ? 'g' : 'm'; const open = S.rosterOpen !== false;
   const pick = S.pick || {};
@@ -783,7 +783,7 @@ function rosterPanel(c, mid) {
   return `<aside class="roster ${open ? 'open' : ''}" data-tab="${tab}" data-c="${c}" data-m="${mid}">
     <div class="rhead"><div class="seg rtabs" id="rtabs">${[['m', T('멤버', 'Members'), ms.length], ['g', T('게스트', 'Guests'), gs.length]].map(([v, l, n]) => `<button class="${tab === v ? 'on' : ''}" data-act="rtab" data-v="${v}">${l} <span class="rcount">${n}</span></button>`).join('')}</div><button class="ibtn rfold" data-act="rfold" aria-label="${open ? T('목록 접기', 'Hide list') : T('목록 펼치기', 'Show list')}">${open ? '▾' : '▴'}</button></div>
     <div class="rpages" id="rpages">
-      <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips">${ms.length ? ms.map(x => chip('m', x.id, x.name)).join('') : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
+      <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips">${ms.length ? (() => { const mem = ms.filter(x => !x.officer), off = ms.filter(x => x.officer); return mem.map(x => chip('m', x.id, x.name)).join('') + (mem.length && off.length ? '<span class="rsep" aria-hidden="true"></span>' : '') + off.map(x => chip('m', x.id, x.name)).join(''); })() : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
       <section class="rpage" data-page="g"><h3 class="rtitle">${T('게스트', 'Guests')}</h3><div class="rchips">${gs.length ? gs.map(n => chip('g', n, n, `<button class="rx" data-act="delguest" data-c="${c}" data-v="${esc(n)}" aria-label="${T('목록에서 빼기', 'Remove from list')}">${IC.x}</button>`)).join('') : `<span class="xs muted">${T('저장된 게스트가 없어요.', 'No saved guests yet.')}</span>`}</div>
         <div class="row radd"><input class="inp" id="rg_new" placeholder="${T('새 게스트 이름', 'New guest name')}" enterkeyhint="done"><button class="btn sm" data-act="addguest" data-c="${c}">${T('추가', 'Add')}</button></div></section>
     </div>
