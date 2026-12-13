@@ -725,7 +725,8 @@ function vReserve() {
     else if (isMine(c, e)) right = `<b class="small red">${esc(memberName(c, e))}</b>${!final ? `<button class="btn red sm" data-act="cancelask" data-c="${c}" data-m="${mid}" data-k="${k}">${T('취소', 'Cancel')}</button>` : ''}`;
     else right = `<b class="small">${esc(memberName(c, e))}</b>${e.mid ? '' : `<span class="tag gray">${T('게스트', 'Guest')}</span>`}`;
     const infoBtn = sp && e && ((isMine(c, e) && !final) || (off && !locked)) ? `<button class="btn sec sm" data-act="book" data-c="${c}" data-m="${mid}" data-k="${k}">${T('연설 정보', 'Speech info')}</button>` : '';
-    if (off && !locked) right += `<button class="ibtn" style="background:#F2F3F5" data-act="assign" data-c="${c}" data-m="${mid}" data-k="${k}" aria-label="${T('담당자 바꾸기', 'Change assignee')}">${IC.pen}</button>`;
+    // officers: names are dragged in from the roster panel; this slot lights up as the drop spot
+    if (dnd) right += `<span class="dslot">${e && !isMine(c, e) ? `<button class="dclear" data-act="setrole" data-c="${c}" data-m="${mid}" data-k="${k}" data-id="" aria-label="${T('비우기', 'Clear')}">${IC.x}</button>` : ''}</span>`;
     const projLine = sp && e ? projText(e, true) : '';
     const sub = sp && e ? `<div class="xs muted" style="line-height:1.6">${[projLine ? esc(projLine) : T('[프로젝트 미정]', '[Project TBD]'), esc(e.title || T('[연설 제목 미정]', '[Title TBD]')), e.tmin ? `${e.tmin}–${e.tmax}${T('분', ' min')}` : T('[시간 미정]', '[Time TBD]')].join('<br>')}</div>` : '';
     return `<div class="${plain ? 'rrow' : 'li'}${dnd ? ' drop' : ''}" style="flex-wrap:wrap"${dnd ? ` data-drop="${k}" data-c="${c}" data-m="${mid}"` : ''}><div class="grow row" style="gap:8px"><span class="small">${esc(label || roleName(k, m))}</span>${infoBtn}</div><div class="row">${right}</div>${sub ? `<div style="flex-basis:100%;margin-top:-6px">${sub}</div>` : ''}</div>`;
@@ -779,14 +780,13 @@ function rosterPanel(c, mid) {
   const tab = S.rtab === 'g' ? 'g' : 'm'; const open = S.rosterOpen !== false;
   const pick = S.pick || {};
   const chip = (kind, key, label, extra) => `<span class="rchip${used.has(kind + ':' + (kind === 'g' ? norm(key) : key)) ? ' used' : ''}${pick.kind === kind && pick.key === key ? ' on' : ''}" data-rkind="${kind}" data-rkey="${esc(key)}" role="button" tabindex="0">${esc(label)}${extra || ''}</span>`;
-  return `<aside class="roster ${open ? 'open' : ''}" data-c="${c}" data-m="${mid}">
+  return `<aside class="roster ${open ? 'open' : ''}" data-tab="${tab}" data-c="${c}" data-m="${mid}">
     <div class="rhead"><div class="seg rtabs" id="rtabs">${[['m', T('멤버', 'Members'), ms.length], ['g', T('게스트', 'Guests'), gs.length]].map(([v, l, n]) => `<button class="${tab === v ? 'on' : ''}" data-act="rtab" data-v="${v}">${l} <span class="rcount">${n}</span></button>`).join('')}</div><button class="ibtn rfold" data-act="rfold" aria-label="${open ? T('목록 접기', 'Hide list') : T('목록 펼치기', 'Show list')}">${open ? '▾' : '▴'}</button></div>
     <div class="rpages" id="rpages">
       <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips">${ms.length ? ms.map(x => chip('m', x.id, x.name)).join('') : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
       <section class="rpage" data-page="g"><h3 class="rtitle">${T('게스트', 'Guests')}</h3><div class="rchips">${gs.length ? gs.map(n => chip('g', n, n, `<button class="rx" data-act="delguest" data-c="${c}" data-v="${esc(n)}" aria-label="${T('목록에서 빼기', 'Remove from list')}">${IC.x}</button>`)).join('') : `<span class="xs muted">${T('저장된 게스트가 없어요.', 'No saved guests yet.')}</span>`}</div>
         <div class="row radd"><input class="inp" id="rg_new" placeholder="${T('새 게스트 이름', 'New guest name')}" enterkeyhint="done"><button class="btn sm" data-act="addguest" data-c="${c}">${T('추가', 'Add')}</button></div></section>
     </div>
-    <p class="xs muted rhint">${pick.kind ? T('넣을 역할 줄을 눌러 주세요', 'Now tap a role row') : T('이름을 끌어다 역할 줄에 놓으세요 · 회색은 이미 역할이 있는 사람', 'Drag a name onto a role · grey = already has a role')}</p>
   </aside>`;
 }
 function speechSheet(c, mid, k) {
@@ -1656,7 +1656,7 @@ document.addEventListener('click', async e => {
       }
       case 'cancelask': S.sheet = confirmSheet(T(`${roleName(k, getM(c, mid))} 예약을 취소할까요?`, `Cancel ${roleName(k, getM(c, mid))}?`), T('다른 멤버가 바로 예약할 수 있게 돼요.', 'Others can book it right away.'), T('예약 취소', 'Cancel booking'), 'cancel', { c, m: mid, k }, true); render(); break;
       case 'cancel': await Store.update(mPath(c, mid), { roles: { [k]: null } }); S.sheet = null; toast(T('취소했어요', 'Cancelled')); break;
-      case 'rtab': { const v = el.dataset.v === 'g' ? 'g' : 'm'; if (S.rtab === v && S.rosterOpen !== false && window.innerWidth < 900) S.rosterOpen = false; else { S.rtab = v; S.rosterOpen = true; } S._rscroll = true; render(); break; }
+      case 'rtab': { const v = el.dataset.v === 'g' ? 'g' : 'm'; if (S.rtab === v && S.rosterOpen !== false && window.innerWidth < 900) S.rosterOpen = false; else { S.rtab = v; S.rosterOpen = true; } render(); break; }
       case 'rfold': S.rosterOpen = S.rosterOpen === false; render(); break;
       case 'addguest': { const n = val('rg_new'); if (!n) return; const list = guestsOf(c); if (list.some(x => norm(x) === norm(n))) { toast(T('이미 목록에 있어요', 'Already on the list')); return; } await Store.update('clubs/' + c, { guests: [...list, n] }); const i = document.getElementById('rg_new'); if (i) { i.value = ''; i.blur(); } S.rtab = 'g'; toast(T('게스트를 추가했어요', 'Guest added')); render(); break; }
       case 'delguest': { e.stopPropagation(); const n = el.dataset.v; await Store.update('clubs/' + c, { guests: guestsOf(c).filter(x => x !== n) }); if (S.pick && S.pick.key === n) S.pick = null; render(); break; }
@@ -1960,7 +1960,7 @@ function reflFill() { if (document.activeElement) document.activeElement.blur();
 })();
 /* roster panel: drag (mouse: move; touch: press and hold), or tap a name then a role row */
 (function initRosterDrag() {
-  let st = null, ghost = null, over = null, raf = 0, lastY = 0, suppressClick = 0, sw = null;
+  let st = null, ghost = null, over = null, raf = 0, lastY = 0, suppressClick = 0;
   const target = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('[data-drop]') : null; };
   const setOver = t => { if (over === t) return; if (over) over.classList.remove('dropon'); over = t; if (over) over.classList.add('dropon'); };
   const stopScroll = () => { cancelAnimationFrame(raf); raf = 0; };
@@ -1981,7 +1981,6 @@ function reflFill() { if (document.activeElement) document.activeElement.blur();
     raf = requestAnimationFrame(autoScroll);
   };
   document.addEventListener('pointerdown', e => {
-    const tabs = e.target.closest && e.target.closest('.rhead'); if (tabs) sw = { x: e.clientX, y: e.clientY };
     const chip = e.target.closest && e.target.closest('.rchip'); if (!chip || e.target.closest('.rx') || e.button > 0) return;
     st = { chip, id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', active: false, timer: 0 };
     if (st.touch) st.timer = setTimeout(() => { if (st && !st.active) begin(); }, 260);
@@ -1998,7 +1997,6 @@ function reflFill() { if (document.activeElement) document.activeElement.blur();
   }, { passive: false });
   document.addEventListener('touchmove', e => { if (st && st.active) e.preventDefault(); }, { passive: false });
   const finish = async (e, cancel) => {
-    if (sw && e && !cancel) { const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.5) { suppressClick = Date.now(); S.rtab = S.rtab === 'g' ? 'm' : 'g'; S.rosterOpen = true; render(); return; } } else sw = null;
     if (!st || (e && e.pointerId !== st.id)) return;
     const s0 = st; st = null; clearTimeout(s0.timer); stopScroll();
     if (!s0.active) return; // a tap: the click handler below picks the name
@@ -2046,7 +2044,6 @@ async function joinClub(c) {
 function afterRender() {
   document.querySelectorAll('.segfade').forEach(w => { const sc = w.querySelector('.segs'); if (!sc) return; const upd = () => w.classList.toggle('end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2); const on = sc.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > sc.clientWidth) sc.scrollLeft = on.offsetLeft - 40; upd(); sc.addEventListener('scroll', upd, { passive: true }); });
   { const wc = document.getElementById('wrapcv'); if (wc) { drawWrapped(wc); (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (document.getElementById('wrapcv') === wc) drawWrapped(wc); }); if (!appLogoImg.complete) appLogoImg.onload = () => drawWrapped(wc); } }
-  { const pg = document.getElementById('rpages'); if (pg) { pg.scrollLeft = S.rtab === 'g' && window.innerWidth < 900 ? pg.scrollWidth : 0; let t = null; pg.addEventListener('scroll', () => { if (window.innerWidth >= 900) return; clearTimeout(t); t = setTimeout(() => { const v = pg.scrollLeft > pg.clientWidth / 2 ? 'g' : 'm'; if (v === S.rtab || (v === 'm' && !S.rtab)) return; S.rtab = v; document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); }, 90); }, { passive: true }); } }
   if (S._keep) { for (const id in S._keep) { const i = document.getElementById(id); if (i) i.value = S._keep[id]; } S._keep = null; }
   if (S.view === 'export' && S.sub) { const cv = document.getElementById('agcanvas'); const m = getM(S.sub.c, S.sub.m); if (cv && m) { const draw = () => drawAgenda(cv, S.sub.c, m); draw(); (document.fonts ? document.fonts.ready : Promise.resolve()).then(draw); const lg = clubLogo(S.sub.c); if (lg && !lg.complete) lg.onload = draw; } }
 }
