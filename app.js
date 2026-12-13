@@ -721,12 +721,12 @@ function vReserve() {
   const row = (k, label, plain) => {
     const e = m.roles && m.roles[k]; const sp = roleType(k) === 'sp';
     let right;
-    if (!e) right = final ? `<span class="tag gray">${T('비어 있음', 'Open')}</span>` : `<button class="btn tint sm" data-act="book" data-c="${c}" data-m="${mid}" data-k="${k}">${T('예약', 'Book')}</button>`;
-    else if (isMine(c, e)) right = `<b class="small red">${esc(memberName(c, e))}</b>${!final ? `<button class="btn red sm" data-act="cancelask" data-c="${c}" data-m="${mid}" data-k="${k}">${T('취소', 'Cancel')}</button>` : ''}`;
+    if (!e) right = final ? `<span class="tag gray">${T('비어 있음', 'Open')}</span>` : `<button class="btn tint sm${dnd ? ' dtarget' : ''}" data-act="book" data-c="${c}" data-m="${mid}" data-k="${k}">${T('예약', 'Book')}</button>`;
+    else if (isMine(c, e)) right = `<b class="small red">${esc(memberName(c, e))}</b>${!final ? `<button class="btn red sm${dnd ? ' dtarget' : ''}" data-act="cancelask" data-c="${c}" data-m="${mid}" data-k="${k}">${T('취소', 'Cancel')}</button>` : ''}`;
     else right = `<b class="small">${esc(memberName(c, e))}</b>${e.mid ? '' : `<span class="tag gray">${T('게스트', 'Guest')}</span>`}`;
     const infoBtn = sp && e && ((isMine(c, e) && !final) || (off && !locked)) ? `<button class="btn sec sm" data-act="book" data-c="${c}" data-m="${mid}" data-k="${k}">${T('연설 정보', 'Speech info')}</button>` : '';
     // officers: names are dragged in from the roster panel; this slot lights up as the drop spot
-    if (dnd) right += `<span class="dslot">${e && !isMine(c, e) ? `<button class="dclear" data-act="setrole" data-c="${c}" data-m="${mid}" data-k="${k}" data-id="" aria-label="${T('비우기', 'Clear')}">${IC.x}</button>` : ''}</span>`;
+    if (dnd && e && !isMine(c, e)) right += `<span class="dslot dtarget">${e && !isMine(c, e) ? `<button class="dclear" data-act="setrole" data-c="${c}" data-m="${mid}" data-k="${k}" data-id="" aria-label="${T('비우기', 'Clear')}">${IC.x}</button>` : ''}</span>`;
     const projLine = sp && e ? projText(e, true) : '';
     const sub = sp && e ? `<div class="xs muted" style="line-height:1.6">${[projLine ? esc(projLine) : T('[프로젝트 미정]', '[Project TBD]'), esc(e.title || T('[연설 제목 미정]', '[Title TBD]')), e.tmin ? `${e.tmin}–${e.tmax}${T('분', ' min')}` : T('[시간 미정]', '[Time TBD]')].join('<br>')}</div>` : '';
     return `<div class="${plain ? 'rrow' : 'li'}${dnd ? ' drop' : ''}" style="flex-wrap:wrap"${dnd ? ` data-drop="${k}" data-c="${c}" data-m="${mid}"` : ''}><div class="grow row" style="gap:8px"><span class="small">${esc(label || roleName(k, m))}</span>${infoBtn}</div><div class="row">${right}</div>${sub ? `<div style="flex-basis:100%;margin-top:-6px">${sub}</div>` : ''}</div>`;
