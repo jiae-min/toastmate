@@ -290,3 +290,4 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .mchip.like{background:#004165;color:#fff}
 .mchip.avoid{background:#772432;color:#fff}
 .mbody textarea.inp{min-height:76px;resize:vertical}
+.mchip.pchip:not(.like):not(.avoid){background:#F2F3F5}

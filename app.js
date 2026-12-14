@@ -517,11 +517,11 @@ const NAME_LANGS = [['en', '영어', 'English', 'Jiae Min'], ['ko', '한국어',
 const nameKey = l => String(l || 'en').startsWith('zh') ? 'zh' : String(l || 'en');
 const namesOf = d => ({ ...(d && d.name && !(d.names && Object.values(d.names).some(Boolean)) ? { en: d.name } : {}), ...((d && d.names) || {}) });
 const nameFor = (d, c) => { const n = namesOf(d); return n[nameKey(clubLang(c))] || (d && d.name) || n.en || n.ko || n.ja || n.zh || ''; };
-function profileFields(d) {
+function profileFields(d, full) {
   const names = namesOf(d || {}); if (!S.nameTab) S.nameTab = 'en';
   return `<div class="f"><div style="margin-bottom:6px">${T('이름', 'Name')}<span class="req" aria-hidden="true">*</span></div><div class="seg" id="nametabs" style="margin-bottom:8px">${NAME_LANGS.map(([k, ko, en]) => `<button type="button" class="${k === S.nameTab ? 'on' : ''}" data-act="nametab" data-l="${k}">${T(ko, en)}</button>`).join('')}</div>${NAME_LANGS.map(([k, ko, en, ex]) => `<input class="inp" id="p_name_${k}" data-namefield="${k}" style="${k === S.nameTab ? '' : 'display:none'}" value="${esc(names[k] || '')}" placeholder="${T(`${ko} 이름 · 예: ${ex}`, `${en} name · e.g. ${ex}`)}" aria-label="${T(ko + ' 이름', en + ' name')}" aria-required="true">`).join('')}<div class="xs muted" style="margin:6px 0 14px">${T('모임 언어에 맞는 이름이 역할표와 아젠다에 들어가요. 그 언어 이름이 비어 있으면 다른 이름을 써요.', 'Each club shows the name in its own language, or another one if that is empty.')}</div></div>
   <label class="f">${T('본명', 'Legal name')}<input class="inp" id="p_real" value="${esc(d.realName || '')}"></label>
-  <label class="f">${T('회원 번호', 'Member ID')}<span class="pfx"><span aria-hidden="true">PN-</span><input class="inp" id="p_no" value="${esc(String(d.memberNo || '').replace(/^PN-?/i, ''))}" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="12345678" aria-label="${T('회원 번호 (PN- 뒤 숫자)', 'Member ID (digits after PN-)')}"></span></label>
+  ${full ? `<label class="f">${T('회원 번호', 'Member ID')}<span class="pfx"><span aria-hidden="true">PN-</span><input class="inp" id="p_no" value="${esc(String(d.memberNo || '').replace(/^PN-?/i, ''))}" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" placeholder="12345678" aria-label="${T('회원 번호 (PN- 뒤 숫자)', 'Member ID (digits after PN-)')}"></span></label>` : ''}
   <label class="f">${T('진행 중인 패스웨이', 'Current Pathways path')}<select class="inp" id="p_path"><option value="">${T('선택 안 함', 'None')}</option>${PATHS.map(p => `<option ${d.path === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
   <div class="f" style="margin-bottom:12px"><div style="margin-bottom:6px">${T('현재 레벨', 'Current level')}</div><div class="seg" id="lvltabs" role="radiogroup" aria-label="${T('현재 레벨', 'Current level')}">${[1, 2, 3, 4, 5].map(l => `<button type="button" role="radio" aria-checked="${Number(S.draft.plevel || d.level || 1) === l}" class="${Number(S.draft.plevel || d.level || 1) === l ? 'on' : ''}" data-act="plevel" data-v="${l}">${T('레벨', 'Level')} ${l}</button>`).join('')}</div><input type="hidden" id="p_level" value="${Number(S.draft.plevel || d.level || 1)}"></div>`;
 }
@@ -1411,6 +1411,7 @@ async function saveNote(c, id, patch) {
 // current level: what officers set, else the first level whose required roles aren't all done
 function curLevel(c, id, pr) {
   const n = Number(noteOf(c, id).level); if (n >= 1 && n <= 5) return n;
+  const own = Number(((S.members[c] || {})[id] || {}).level); if (own >= 1 && own <= 5) return own;
   pr = pr || pathwaysProgress(memberRecords(c, id), null);
   for (const lv of [1, 2, 3, 4]) if (pr[lv].some(i => !i.unknown && !i.done)) return lv;
   return 5;
@@ -1427,15 +1428,16 @@ function memberPathways(c) {
       <div class="mfield"><div class="mlabel">${T('목표', 'Goal')}</div><input class="inp" data-note="goal" data-c="${c}" data-v="${x.id}" value="${esc(nt.goal || '')}" placeholder="${T('예: 올해 레벨 3 완료', 'e.g. Finish Level 3 this year')}"></div>
       <div class="mfield"><div class="mlabel row between"><span>${T('패스웨이', 'Pathways')}</span><div class="seg mlv">${[1, 2, 3, 4, 5].map(v => `<button class="${v === lv ? 'on' : ''}" data-act="notelevel" data-c="${c}" data-v="${x.id}" data-l="${v}">L${v}</button>`).join('')}</div></div>
         ${lv <= 4 ? `<div class="mreqs">${items.map(i => `<div class="mreq ${i.done ? 'done' : ''}"><span class="check ${i.done ? 'on' : 'off'}">${i.done ? IC.ok : ''}</span><span class="small grow">${esc(T(i.rq.ko, i.rq.en))}</span>${i.done && i.rec ? `<span class="xs muted">${esc(fmtDate(i.rec.date))}</span>` : ''}</div>`).join('')}</div>` : `<p class="xs muted" style="margin:6px 0 0">${T('레벨 5는 필수 역할이 없어요.', 'Level 5 has no required roles.')}</p>`}</div>
+      ${(x.confident || []).length || (x.unsure || []).length ? `<div class="mfield"><div class="mlabel">${T('본인이 고른 역할', 'Member’s own picks')}</div><div class="row wrap" style="gap:6px">${(x.confident || []).map(k => `<span class="tag">${T('자신 있음', 'Confident')} · ${esc(T(...(NOTE_ROLES.find(r => r[0] === k) || [k, k, k]).slice(1)))}</span>`).join('')}${(x.unsure || []).map(k => `<span class="tag abs">${T('자신 없음', 'Less sure')} · ${esc(T(...(NOTE_ROLES.find(r => r[0] === k) || [k, k, k]).slice(1)))}</span>`).join('')}</div></div>` : ''}
       <div class="mfield"><div class="mlabel">${T('선호 역할', 'Likes')}</div>${roleChips('likes', 'like')}</div>
       <div class="mfield"><div class="mlabel">${T('불호 역할', 'Avoids')}</div>${roleChips('avoids', 'avoid')}</div>
       <div class="mfield"><div class="mlabel">${T('메모', 'Memo')} <span class="xs muted" style="font-weight:400">${T('운영진만 볼 수 있어요', 'Officers only')}</span></div><textarea class="inp" rows="3" data-note="memo" data-c="${c}" data-v="${x.id}" placeholder="${T('운영진끼리 공유할 메모', 'Notes for officers')}">${esc(nt.memo || '')}</textarea></div>
     </div>` : '';
-    return `<div class="card mcard ${isOpen ? 'open' : ''}"><div class="mhead" data-act="memopen" data-v="${x.id}" role="button" aria-expanded="${isOpen}"><b class="small grow">${esc(x.name)}</b><span class="tag ${lv > 4 || done === items.length ? '' : 'gray'}">L${Math.min(lv, 5)}${lv <= 4 ? ` ${done}/${items.length}` : ''}${nt.level ? '' : ` · ${T('추정', 'est.')}`}</span><span class="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span></div>${body}</div>`;
+    return `<div class="card mcard ${isOpen ? 'open' : ''}"><div class="mhead" data-act="memopen" data-v="${x.id}" role="button" aria-expanded="${isOpen}"><b class="small grow">${esc(x.name)}</b><span class="tag ${lv > 4 || done === items.length ? '' : 'gray'}">L${Math.min(lv, 5)}${lv <= 4 ? ` ${done}/${items.length}` : ''}${nt.level ? '' : Number(x.level) ? ` · ${T('본인', 'self')}` : ` · ${T('추정', 'est.')}`}</span><span class="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span></div>${body}</div>`;
   };
   const group = (title, list) => `<h2 class="msec">${title} <span class="small muted" style="font-weight:500">${list.length}</span></h2>${list.length ? list.map(card).join('') : `<div class="card"><p class="small muted" style="margin:0">${T('없어요.', 'None.')}</p></div>`}`;
   return `${group(T('멤버', 'Members'), all.filter(x => !x.officer))}${group(T('운영진', 'Officers'), all.filter(x => x.officer))}
-  <p class="xs muted" style="margin:0 24px 16px">${T('패스웨이는 확정된 모임 기록 기준이에요. 레벨을 정하지 않은 사람은 필수 역할을 아직 다 못 한 첫 레벨로 추정해요(“추정” 표시). 펼쳐서 레벨을 정해 주면 DCP 화면에도 반영돼요.', 'Pathways counts finalized meetings. Without a set level, the first level with required roles left is used (marked “est.”). Set the level to use it in DCP too.')}</p>`;
+  <p class="xs muted" style="margin:0 24px 16px">${T('패스웨이는 확정된 모임 기록 기준이에요. 레벨은 운영진이 정한 값, 없으면 본인이 내 정보에 적은 값(“본인”), 그것도 없으면 필수 역할을 아직 다 못 한 첫 레벨(“추정”)을 써요. DCP 화면에도 같은 레벨이 반영돼요.', 'Pathways counts finalized meetings. Level comes from officers, else the member’s own profile (“self”), else the first level with required roles left (“est.”). DCP uses the same level.')}</p>`;
 }
 
 /* ================= summary ================= */
@@ -1611,7 +1613,10 @@ function vAdmins() {
   <div class="card"><p class="xs muted" style="margin:0 0 6px">${T('Manager를 누르면 관리자가 되고, 해지를 누르면 풀려요.', 'Tap Manager to make someone an admin, Revoke to undo.')}</p><div class="list">${us === null || us === undefined ? `<div class="empty-state">${T('불러오는 중…', 'Loading…')}</div>` : us.length ? us.map(row).join('') : `<div class="empty-state">${T('가입자가 없어요.', 'No sign-ups yet.')}</div>`}</div></div>`;
 }
 function vProfile() {
-  return `${topbar(T('내 정보', 'My profile'), '')}<div class="card">${profileFields(S.me)}<label class="f">${T('연간 역할 목표', 'Yearly role goal')}<input class="inp" id="p_goal" type="number" value="${esc(S.me.goal || 40)}"></label><button class="btn block" data-act="saveprofile">${T('저장', 'Save')}</button></div>`;
+  const d = S.draft.proles || (S.draft.proles = { confident: [...((S.me && S.me.confident) || [])], unsure: [...((S.me && S.me.unsure) || [])] });
+  const chips = (f, cls) => `<div class="row wrap" style="gap:6px">${NOTE_ROLES.map(([k, ko, en]) => { const on = d[f].includes(k); return `<button type="button" class="mchip pchip ${on ? cls : ''}" data-act="proletoggle" data-f="${f}" data-k="${k}" aria-pressed="${on}">${T(ko, en)}</button>`; }).join('')}</div>`;
+  const roles = `<div class="f"><div style="margin-bottom:8px">${T('자신 있는 역할', 'Roles I’m confident in')}</div>${chips('confident', 'like')}</div><div class="f" style="margin-top:16px"><div style="margin-bottom:8px">${T('자신 없는 역할', 'Roles I’m less sure about')}</div>${chips('unsure', 'avoid')}<p class="xs muted" style="margin:8px 0 0">${T('클럽 운영진이 역할을 정할 때 참고해요.', 'Your club officers see this when assigning roles.')}</p></div>`;
+  return `${topbar(T('내 정보', 'My profile'), '')}<div class="card">${profileFields(S.me, true)}${roles}<label class="f">${T('연간 역할 목표', 'Yearly role goal')}<input class="inp" id="p_goal" type="number" value="${esc(S.me.goal || 40)}"></label><button class="btn block" data-act="saveprofile">${T('저장', 'Save')}</button></div>`;
 }
 function memberGroups(c, ms) {
   const row = mm => `<div class="mrow"><div class="grow row wrap" style="gap:6px;min-width:0"><b class="small">${esc(mm.name)}</b>${mm.officer && mm.position ? `<span class="tag">${esc(posLabel(mm.position))}</span>` : ''}${mm.uid ? `<span class="tag gray">${T('앱 사용', 'In app')}</span>` : ''}${adminTag(mm.uid)}</div><button class="btn ${mm.officer ? 'tint' : 'sec'} sm" data-act="memedit" data-c="${c}" data-id="${mm.id}" aria-label="${T('수정', 'Edit')}">${IC.pen}</button></div>`;
@@ -1717,6 +1722,7 @@ document.addEventListener('click', async e => {
       case 'back': if (S.view === 'reflect' && S.draft.refl && !S.draft.rdone && (!S.draft.redit || S.draft.rdirty)) { reflKeep(); rDraftSave(); } S.draft = {}; S.sheet = null; go(S.backTo || 'home'); break;
       case 'absent': { const me = myMember(c); const m = getM(c, mid); if (!me || !m) return; const on = !absentIds(m).includes(me.id); await Store.update(mPath(c, mid), { absent: { [me.id]: on ? true : null } }); toast(on ? T('불참한다고 해놨어요', 'Marked absent') : T('불참을 취소했어요', 'Absence removed')); render(); break; }
       case 'foldcard': { const k = el.dataset.k; S.fold = S.fold || {}; S.fold[k] = !S.fold[k]; const card = el.closest('.card'); if (card) card.classList.toggle('folded', S.fold[k]); el.setAttribute('aria-expanded', String(!S.fold[k])); el.setAttribute('aria-label', S.fold[k] ? T('펼치기', 'Expand') : T('접기', 'Collapse')); break; }
+      case 'proletoggle': { const d = S.draft.proles; if (!d) return; const f = el.dataset.f, k = el.dataset.k, o = f === 'confident' ? 'unsure' : 'confident'; if (d[f].includes(k)) d[f] = d[f].filter(x => x !== k); else { d[f].push(k); d[o] = d[o].filter(x => x !== k); } keepInputs(render); break; }
       case 'closesheet': S.sheet = null; S.draft.sp = null; render(); break;
       case 'club': S.curClub = c; render(); break;
       case 'lang': keepInputs(); { const keep = {}; $app.querySelectorAll('input[id],select[id]').forEach(i => keep[i.id] = i.value); S._keep = keep; } S.lang = el.dataset.l; try { localStorage.setItem('toastmate-lang', S.lang); } catch (x) {} document.documentElement.lang = S.lang; if (S.me && S.me.name) Store.update('people/' + S.uid, { lang: S.lang }); render(); break;
@@ -1725,11 +1731,12 @@ document.addEventListener('click', async e => {
       case 'saveprofile': {
         const names = {}; for (const [k] of NAME_LANGS) { const v = val('p_name_' + k).trim(); if (v) names[k] = v; }
         const name = names.en || names.ko || names.ja || names.zh || ''; if (!name) { toast(T('이름을 하나 이상 입력해 주세요', 'Please enter your name')); return; }
-        const data = { name, names, realName: val('p_real'), memberNo: val('p_no').replace(/\D/g, '') ? 'PN-' + val('p_no').replace(/\D/g, '') : '', path: val('p_path'), level: Number(val('p_level')) || 1, lang: S.lang };
+        const data = { name, names, realName: val('p_real'), ...(document.getElementById('p_no') ? { memberNo: val('p_no').replace(/\D/g, '') ? 'PN-' + val('p_no').replace(/\D/g, '') : '' } : {}), path: val('p_path'), level: Number(val('p_level')) || 1, lang: S.lang };
         if (document.getElementById('p_goal')) data.goal = Number(val('p_goal')) || 40;
+        if (S.view === 'profile' && S.draft.proles) { data.confident = S.draft.proles.confident.slice(); data.unsure = S.draft.proles.unsure.slice(); }
         if (S.me) await Store.update('people/' + S.uid, data); else await Store.set('people/' + S.uid, { ...data, clubs: [], manual: {} });
         S.me = { ...(S.me || { clubs: [], manual: {} }), ...data };
-        for (const cid of myClubIds()) { const mm = myMember(cid); const nm = nameFor(data, cid); if (mm && (mm.name !== nm || JSON.stringify(mm.names || {}) !== JSON.stringify(names))) Store.update(`clubs/${cid}/members/${mm.id}`, { name: nm, names }); }
+        for (const cid of myClubIds()) { const mm = myMember(cid); const nm = nameFor(data, cid); if (!mm) continue; const patch = {}; if (mm.name !== nm || JSON.stringify(mm.names || {}) !== JSON.stringify(names)) Object.assign(patch, { name: nm, names }); if (mm.level !== data.level || (mm.path || '') !== (data.path || '')) Object.assign(patch, { level: data.level, path: data.path || '' }); if (data.confident && (JSON.stringify(mm.confident || []) !== JSON.stringify(data.confident) || JSON.stringify(mm.unsure || []) !== JSON.stringify(data.unsure))) Object.assign(patch, { confident: data.confident, unsure: data.unsure }); if (Object.keys(patch).length) Store.update(`clubs/${cid}/members/${mm.id}`, patch); }
         toast(T('저장했어요', 'Saved')); if (!el.dataset.next) go('settings'); else render(); break;
       }
       case 'joinclub': await joinClub(c); toast(T('클럽을 연결했어요', 'Club joined')); S.curClub = c; go('home'); break;
