@@ -609,3 +609,25 @@ begin
 end $$;
 revoke all on function public.tm_list_users() from public, anon;
 grant execute on function public.tm_list_users() to authenticated;
+
+-- =========================================================
+-- Officer notes per member (goal, level, liked/avoided roles, memo). Officers of the club only.
+-- =========================================================
+create table if not exists public.member_notes (
+  id text primary key,
+  club_id text not null references public.clubs(id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+create index if not exists member_notes_club on public.member_notes(club_id);
+alter table public.member_notes enable row level security;
+drop policy if exists "officers read notes" on public.member_notes;
+drop policy if exists "officers add notes" on public.member_notes;
+drop policy if exists "officers edit notes" on public.member_notes;
+drop policy if exists "officers delete notes" on public.member_notes;
+create policy "officers read notes" on public.member_notes for select to authenticated using (public.tm_is_officer(club_id));
+create policy "officers add notes" on public.member_notes for insert to authenticated with check (public.tm_is_officer(club_id));
+create policy "officers edit notes" on public.member_notes for update to authenticated using (public.tm_is_officer(club_id)) with check (public.tm_is_officer(club_id));
+create policy "officers delete notes" on public.member_notes for delete to authenticated using (public.tm_is_officer(club_id));
+revoke all on public.member_notes from anon;
+grant select, insert, update, delete on public.member_notes to authenticated;

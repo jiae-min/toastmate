@@ -263,3 +263,28 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .btn.abson{background:#772432;color:#fff}
 .btn.absoff{background:#18181B;color:#A1A1AA}
 .tag.abs{background:#F5E9EB;color:#772432}
+/* DCP */
+.dcpnow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:2px 0 0}
+.dcpnow b{display:block;margin-top:2px}
+.edu>.li{min-height:44px;padding-top:12px}
+.edu>.li:first-child{padding-top:4px}
+.dcpwho{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
+/* officer: member cards */
+.mcard{border-radius:16px;background:#F7F8F9;margin-bottom:8px}
+.mcard:last-child{margin-bottom:0}
+.mhead{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;cursor:pointer}
+.mhead .fbtn{width:32px;height:32px;background:#fff}
+.mcard:not(.open) .mhead .fbtn svg{transform:rotate(180deg)}
+.mbody{padding:4px 16px 16px}
+.mfield{padding-top:14px}
+.mlabel{font-size:12px;font-weight:700;color:#18181B;margin-bottom:8px}
+.mlabel.row{align-items:center}
+.mlv{width:auto;flex:none}
+.mlv button{min-width:38px;padding:0 8px}
+.mreqs{display:flex;flex-direction:column;gap:6px}
+.mreq{display:flex;align-items:center;gap:10px}
+.mreq .check{flex:none}
+.mchip{min-height:32px;padding:0 12px;border-radius:999px;border:0;background:#fff;color:#52525B;font-size:12px;font-weight:700;cursor:pointer}
+.mchip.like{background:#004165;color:#fff}
+.mchip.avoid{background:#772432;color:#fff}
+.mbody textarea.inp{min-height:76px;resize:vertical}

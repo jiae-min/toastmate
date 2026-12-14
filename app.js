@@ -37,6 +37,7 @@ function supaPath(path) {
   if (s[0] === 'clubs' && s.length === 2) return { table: 'clubs', id: s[1] };
   if (s[0] === 'clubs' && s[2] === 'members') return { table: 'members', id: s[3], keys: { club_id: s[1] } };
   if (s[0] === 'clubs' && s[2] === 'meetings') return { table: 'meetings', id: s[3], keys: { club_id: s[1] } };
+  if (s[0] === 'clubs' && s[2] === 'notes') return { table: 'member_notes', id: s[3], keys: { club_id: s[1] } };
   if (s[0] === 'events') return { table: 'events', id: s[1] };
   if (s[0] === 'data') return { table: 'reflections', id: s[3], keys: { uid: s[2] } };
   throw new Error('unknown path ' + path);
@@ -46,6 +47,7 @@ function supaCol(path) {
   if (path === 'clubs') return { table: 'clubs' };
   if (s[0] === 'clubs' && s[2] === 'members') return { table: 'members', eq: ['club_id', s[1]] };
   if (s[0] === 'clubs' && s[2] === 'meetings') return { table: 'meetings', eq: ['club_id', s[1]] };
+  if (s[0] === 'clubs' && s[2] === 'notes') return { table: 'member_notes', eq: ['club_id', s[1]] };
   if (path === 'events') return { table: 'events' };
   if (s[0] === 'data') return { table: 'reflections', eq: ['uid', s[2]] };
   throw new Error('unknown collection ' + path);
@@ -1356,6 +1358,7 @@ function dcpView(noSwitch) {
     if (mem) parts.push(T(`회원 ${mem}명`, `${mem} more member${mem > 1 ? 's' : ''}`));
     return parts.join(T(' + ', ' + ')); };
   let headline, nextLine = '';
+  const where = r.level ? LV[r.level] : T(`목표 ${r.n}/10 달성`, `${r.n} of 10 goals`) + (r.n >= 5 && !r.qualifies ? T(' · 자격 요건 미충족', ' · not yet qualified') : '');
   if (r.level) {
     headline = T(`당신 클럽은 ${LV[r.level]}를 달성했습니다!`, `Your club is ${LV[r.level]}!`);
     const nx = ORDER[ORDER.findIndex(o => o[0] === r.level) + 1];
@@ -1363,19 +1366,22 @@ function dcpView(noSwitch) {
     else nextLine = T('최고 단계에 올랐어요.', 'Top level reached.');
   } else {
     const left = Math.max(0, 5 - r.n);
-    headline = left ? T(`${left}개만 더하면 Distinguished Club이 돼요!`, `${left} more goal${left > 1 ? 's' : ''} to become a Distinguished Club!`) : T('목표 5개 달성! 자격 요건만 채우면 Distinguished Club이 돼요.', '5 goals met! Meet the qualifying requirements to become Distinguished.');
+    headline = left ? T(`${left}개만 더하면 Distinguished Club이 돼요!`, `${left} more goal${left > 1 ? 's' : ''} to become a Distinguished Club!`) : T('자격 요건만 채우면 Distinguished!', 'Qualify to be Distinguished!');
     const g = toGo(ORDER[1]); nextLine = g ? T(`Select Distinguished까지 ${g}`, `${g} to Select Distinguished`) : '';
   }
+  // members still working on each level (officer-set level, else first unfinished level)
+  const byLv = {}; for (const [id, mm] of Object.entries(S.members[c] || {})) { if (!mm.name) continue; const lv = Math.min(curLevel(c, id), 4); (byLv[lv] = byLv[lv] || []).push(mm.name); }
+  const who = lv => { const ns = (byLv[lv] || []).sort((a, b) => a.localeCompare(b)); return `<div class="dcpwho">${ns.length ? ns.map(n => `<span class="tag gray">${esc(n)}</span>`).join('') : `<span class="xs muted">${T('해당하는 사람이 없어요', 'No one at this level')}</span>`}</div>`; };
   const step = (f, label, max) => `<div class="li"><div class="grow small">${label}</div><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="-1" aria-label="-">−</button><b style="width:34px;text-align:center">${x[f] || 0}</b><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="1" aria-label="+">+</button>${max ? `<span class="xs muted" style="width:28px">/${max}</span>` : '<span style="width:28px"></span>'}</div>`;
   const tog = (f, label) => `<div class="li"><div class="grow small">${label}</div><button class="check ${x[f] ? 'on' : 'off'}" style="border:${x[f] ? '0' : '2px solid #C8CDCD'};cursor:pointer;background:${x[f] ? '#772432' : 'transparent'}" data-act="dcptog" data-f="${f}" role="checkbox" aria-checked="${!!x[f]}">${x[f] ? IC.ok : ''}</button></div>`;
   return `${offs.length > 1 && !noSwitch ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : ''}
   <div class="card"><div class="row between" style="align-items:flex-start;gap:12px"><div><h2>${headline}</h2><div class="xs muted">${py} (${T('7월 1일 ~ 6월 30일', 'Jul 1 – Jun 30')})</div></div><b class="blue" style="font-family:Montserrat;font-size:26px">${r.n}<span class="small muted">/10</span></b></div>
   <div class="bar" style="margin:12px 0"><i style="width:${r.n * 10}%"></i></div>
-  ${nextLine ? `<p class="small" style="margin:0;font-weight:700">${nextLine}</p>` : ''}
+  <div class="dcpnow"><div><div class="xs muted">${T('현재 위치', 'Where we are')}</div><b class="small">${where}</b></div><div><div class="xs muted">${T('다음 목표', 'Next goal')}</div><b class="small">${nextLine || '-'}</b></div></div>
   <p class="xs ${r.qualifies ? 'blue' : 'red'}" style="margin:10px 0 0">${r.qualifies ? T('자격 요건을 충족했어요.', 'Qualifying requirements met.') : T('자격 요건: 클럽 성공 계획 9월 30일까지 제출 + 6월 30일 기준 회원 20명 또는 순증가 3명', 'To qualify: Club Success Plan by Sep 30 + 20 members or net growth of 3 by Jun 30')}</p></div>
-  <div class="card"><h2 style="margin-bottom:4px">${T('목표 10개', '10 goals')}</h2><div class="list">${DCP_GOALS.map((g, i) => `<div class="li"><span class="check ${r.met[i] ? 'on' : 'off'}">${r.met[i] ? IC.ok : ''}</span><span class="small grow">${i + 1}. ${esc(T(g[1], g[2]))}</span></div>`).join('')}</div></div>
-  <div class="card"><h2 style="margin-bottom:4px">${T('교육 · 회원', 'Education & membership')}</h2><div class="list">${step('l1', T('레벨 1 수료자', 'Level 1 awards'), 4)}${step('l2', T('레벨 2 수료자', 'Level 2 awards'), 4)}${step('l3', T('레벨 3 수료자', 'Level 3 awards'), 2)}${step('l4', T('레벨 4·패스 완료·DTM', 'Level 4 / Path / DTM'), 2)}${step('newm', T('신규·이중·재가입 회원', 'New, dual, reinstating members'), 8)}</div></div>
-  <div class="card"><h2 style="margin-bottom:4px">${T('교육 이수 · 행정', 'Training & admin')}</h2><div class="list">${step('t1', T('1차 교육 이수 운영진 (6–8월)', 'Officers trained, Jun–Aug'), 4)}${step('t2', T('2차 교육 이수 운영진 (11–2월)', 'Officers trained, Nov–Feb'), 4)}${tog('dues', T('회비 기한 내 납부 (8명, 갱신 3명 이상)', 'Dues on time (8 members, 3+ renewing)'))}${tog('olist', T('운영진 명단 기한 내 제출', 'Officer list on time'))}</div></div>
+  <div class="card"><h2 style="margin-bottom:4px">Distinguished Club Program Goals</h2><div class="list nolines">${DCP_GOALS.map((g, i) => `<div class="li"><span class="check ${r.met[i] ? 'on' : 'off'}">${r.met[i] ? IC.ok : ''}</span><span class="small grow">${i + 1}. ${esc(T(g[1], g[2]))}</span></div>`).join('')}</div></div>
+  <div class="card"><h2 style="margin-bottom:4px">${T('교육 · 회원', 'Education & membership')}</h2><div class="list nolines edu">${step('l1', T('레벨 1 수료자', 'Level 1 awards'), 4)}${who(1)}${step('l2', T('레벨 2 수료자', 'Level 2 awards'), 4)}${who(2)}${step('l3', T('레벨 3 수료자', 'Level 3 awards'), 2)}${who(3)}${step('l4', T('레벨 4·패스 완료·DTM', 'Level 4 / Path / DTM'), 2)}${who(4)}${step('newm', T('신규·이중·재가입 회원', 'New, dual, reinstating members'), 8)}</div></div>
+  <div class="card"><h2 style="margin-bottom:4px">${T('교육 이수 · 행정', 'Training & admin')}</h2><div class="list nolines">${step('t1', T('1차 교육 이수 운영진 (6–8월)', 'Officers trained, Jun–Aug'), 4)}${step('t2', T('2차 교육 이수 운영진 (11–2월)', 'Officers trained, Nov–Feb'), 4)}${tog('dues', T('회비 기한 내 납부 (8명, 갱신 3명 이상)', 'Dues on time (8 members, 3+ renewing)'))}${tog('olist', T('운영진 명단 기한 내 제출', 'Officer list on time'))}</div></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('자격 요건', 'Qualifying')}</h2><div class="list">${tog('csp', T('클럽 성공 계획 제출 (9월 30일까지)', 'Club Success Plan by Sep 30'))}${step('base', T('7월 1일 기준 회원 수', 'Membership base (Jul 1)'), 0)}${step('members', T('현재 회원 수', 'Current members'), 0)}</div><p class="xs muted" style="margin:8px 0 0">${T(`순증가 ${r.growth}명 · 공식 진행 상황은 dashboards.toastmasters.org에서 확인하세요.`, `Net growth ${r.growth} · Official progress: dashboards.toastmasters.org`)}</p></div>`;
 }
 
@@ -1389,19 +1395,47 @@ function vOfficer() {
   const sw = offs.length > 1 ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : '';
   return tabs + sw + (tab === 'dcp' ? dcpView(true) : memberPathways(c));
 }
+// Officer notes per member (officers only): goal, current level, liked / disliked roles, memo
+const NOTE_ROLES = [['tm', '진행자', 'Toastmaster'], ['ge', '총평가자', 'General Evaluator'], ['ttm', '주제 질문 진행자', 'Table Topics Master'], ['tts', '주제 질문 발표자', 'Table Topics Speaker'], ['sp', '연설자', 'Speaker'], ['ev', '평가자', 'Evaluator'], ['timer', '시간지기', 'Timer'], ['gram', '어법지기', 'Grammarian'], ['ah', '어지기', 'Ah-Counter']];
+const notesSub = {};
+function notesOf(c) {
+  if (!notesSub[c]) { S.notes = S.notes || {}; notesSub[c] = Store.onCol(`clubs/${c}/notes`, docs => { S.notes[c] = Object.fromEntries(docs.map(d => [d.id, d])); scheduleRender(); }); }
+  return (S.notes && S.notes[c]) || {};
+}
+function noteOf(c, id) { return notesOf(c)[id] || {}; }
+async function saveNote(c, id, patch) {
+  const cur = { ...noteOf(c, id) }; delete cur.id; const next = { ...cur, ...patch };
+  S.notes = S.notes || {}; S.notes[c] = { ...(S.notes[c] || {}), [id]: { id, ...next } };
+  await Store.set(`clubs/${c}/notes/${id}`, next);
+}
+// current level: what officers set, else the first level whose required roles aren't all done
+function curLevel(c, id, pr) {
+  const n = Number(noteOf(c, id).level); if (n >= 1 && n <= 5) return n;
+  pr = pr || pathwaysProgress(memberRecords(c, id), null);
+  for (const lv of [1, 2, 3, 4]) if (pr[lv].some(i => !i.unknown && !i.done)) return lv;
+  return 5;
+}
 function memberPathways(c) {
-  const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, ...x })).filter(x => x.name).sort((a, b) => (!!a.officer - !!b.officer) || a.name.localeCompare(b.name));
-  const rows = ms.map(x => {
-    const pr = pathwaysProgress(memberRecords(c, x.id), null);
-    const lvls = [1, 2, 3, 4].map(lv => { const it = pr[lv].filter(i => !i.unknown); const n = it.filter(i => i.done).length; return { lv, n, of: it.length, left: it.filter(i => !i.done) }; });
-    const next = lvls.find(l => l.n < l.of);
-    const open = S.memOpen === x.id;
-    const chips = lvls.map(l => `<span class="tag ${l.n === l.of ? '' : 'gray'}">L${l.lv} ${l.n}/${l.of}</span>`).join('');
-    const need = next ? `<div class="xs" style="margin-top:6px"><b>${T(`레벨 ${next.lv}까지`, `To Level ${next.lv}`)}</b> <span class="muted">${esc(next.left.map(i => T(i.rq.ko, i.rq.en)).join(', '))}</span></div>` : `<div class="xs blue" style="margin-top:6px;font-weight:700">${T('레벨 1~4 필수 역할을 모두 했어요', 'All required roles for Levels 1–4 done')}</div>`;
-    const detail = open ? `<div class="mpdetail">${lvls.map(l => `<div style="margin-top:10px"><div class="xs" style="font-weight:700;margin-bottom:4px">${T('레벨', 'Level')} ${l.lv} · ${l.n}/${l.of}</div><div class="row wrap" style="gap:6px">${pr[l.lv].filter(i => !i.unknown).map(i => `<span class="tag ${i.done ? '' : 'gray'}">${i.done ? '✓ ' : ''}${esc(T(i.rq.ko, i.rq.en))}${i.done && i.rec ? ` · ${esc(fmtDate(i.rec.date))}` : ''}</span>`).join('')}</div></div>`).join('')}</div>` : '';
-    return `<div class="li" style="display:block;cursor:pointer" data-act="memopen" data-v="${x.id}"><div class="row between" style="gap:8px"><b class="small">${esc(x.name)}${x.officer ? ` <span class="xs muted" style="font-weight:500">${T('운영진', 'Officer')}</span>` : ''}</b><div class="row wrap end" style="gap:4px">${chips}</div></div>${need}${detail}</div>`;
-  }).join('');
-  return `<div class="card"><h2 style="margin-bottom:4px">${T('멤버별 필수 역할', 'Required roles by member')}</h2><p class="xs muted" style="margin:0 0 6px">${T('확정된 모임 기록 기준이에요. 이름을 누르면 레벨별 내역이 펼쳐져요. 멤버가 직접 체크하는 항목은 여기서 세지 않아요.', 'Based on finalized meetings. Tap a name for details. Items members tick themselves are not counted here.')}</p><div class="list">${rows || `<div class="li muted small">${T('멤버가 없어요.', 'No members yet.')}</div>`}</div></div>`;
+  const all = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, ...x })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
+  const open = S.memOpen || (S.memOpen = {});
+  const card = x => {
+    const pr = pathwaysProgress(memberRecords(c, x.id), null); const nt = noteOf(c, x.id); const lv = curLevel(c, x.id, pr);
+    const items = lv <= 4 ? pr[lv].filter(i => !i.unknown) : []; const done = items.filter(i => i.done).length;
+    const isOpen = !!open[x.id];
+    const roleChips = (f, cls) => `<div class="row wrap" style="gap:6px">${NOTE_ROLES.map(([k, ko, en]) => { const on = (nt[f] || []).includes(k); return `<button class="mchip ${on ? cls : ''}" data-act="notetoggle" data-c="${c}" data-v="${x.id}" data-f="${f}" data-k="${k}" aria-pressed="${on}">${T(ko, en)}</button>`; }).join('')}</div>`;
+    const body = isOpen ? `<div class="mbody">
+      <div class="mfield"><div class="mlabel">${T('목표', 'Goal')}</div><input class="inp" data-note="goal" data-c="${c}" data-v="${x.id}" value="${esc(nt.goal || '')}" placeholder="${T('예: 올해 레벨 3 완료', 'e.g. Finish Level 3 this year')}"></div>
+      <div class="mfield"><div class="mlabel row between"><span>${T('패스웨이', 'Pathways')}</span><div class="seg mlv">${[1, 2, 3, 4, 5].map(v => `<button class="${v === lv ? 'on' : ''}" data-act="notelevel" data-c="${c}" data-v="${x.id}" data-l="${v}">L${v}</button>`).join('')}</div></div>
+        ${lv <= 4 ? `<div class="mreqs">${items.map(i => `<div class="mreq ${i.done ? 'done' : ''}"><span class="check ${i.done ? 'on' : 'off'}">${i.done ? IC.ok : ''}</span><span class="small grow">${esc(T(i.rq.ko, i.rq.en))}</span>${i.done && i.rec ? `<span class="xs muted">${esc(fmtDate(i.rec.date))}</span>` : ''}</div>`).join('')}</div>` : `<p class="xs muted" style="margin:6px 0 0">${T('레벨 5는 필수 역할이 없어요.', 'Level 5 has no required roles.')}</p>`}</div>
+      <div class="mfield"><div class="mlabel">${T('선호 역할', 'Likes')}</div>${roleChips('likes', 'like')}</div>
+      <div class="mfield"><div class="mlabel">${T('불호 역할', 'Avoids')}</div>${roleChips('avoids', 'avoid')}</div>
+      <div class="mfield"><div class="mlabel">${T('메모', 'Memo')} <span class="xs muted" style="font-weight:400">${T('운영진만 볼 수 있어요', 'Officers only')}</span></div><textarea class="inp" rows="3" data-note="memo" data-c="${c}" data-v="${x.id}" placeholder="${T('운영진끼리 공유할 메모', 'Notes for officers')}">${esc(nt.memo || '')}</textarea></div>
+    </div>` : '';
+    return `<div class="mcard ${isOpen ? 'open' : ''}"><div class="mhead" data-act="memopen" data-v="${x.id}" role="button" aria-expanded="${isOpen}"><b class="small grow">${esc(x.name)}</b><span class="tag ${lv > 4 || done === items.length ? '' : 'gray'}">L${Math.min(lv, 5)}${lv <= 4 ? ` ${done}/${items.length}` : ''}${nt.level ? '' : ` · ${T('추정', 'est.')}`}</span><span class="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span></div>${body}</div>`;
+  };
+  const group = (title, list) => `<div class="card"><h2 style="margin-bottom:12px">${title} <span class="small muted" style="font-weight:500">${list.length}</span></h2>${list.length ? list.map(card).join('') : `<p class="small muted" style="margin:0">${T('없어요.', 'None.')}</p>`}</div>`;
+  return `${group(T('멤버', 'Members'), all.filter(x => !x.officer))}${group(T('운영진', 'Officers'), all.filter(x => x.officer))}
+  <p class="xs muted" style="margin:0 24px 16px">${T('패스웨이는 확정된 모임 기록 기준이에요. 레벨을 정하지 않은 사람은 필수 역할을 아직 다 못 한 첫 레벨로 추정해요(“추정” 표시). 펼쳐서 레벨을 정해 주면 DCP 화면에도 반영돼요.', 'Pathways counts finalized meetings. Without a set level, the first level with required roles left is used (marked “est.”). Set the level to use it in DCP too.')}</p>`;
 }
 
 /* ================= summary ================= */
@@ -1653,6 +1687,7 @@ document.addEventListener('input', e => {
   if (t.dataset.flow && S.draft.flow) { const b = S.draft.flow[Number(t.dataset.i)]; if (t.dataset.flow === 'min') { b.min = Number(t.value) || 0; b.minSet = true; } else if (t.dataset.flow === 'desc') b.desc = t.value; else b.title = t.value; }
 });
 document.addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.note) { const t = e.target; saveNote(t.dataset.c, t.dataset.v, { [t.dataset.note]: t.value.trim() }).then(() => toast(T('저장했어요', 'Saved'))).catch(() => {}); return; }
   if (e.target.id === 'c_logo_file') {
     const f = e.target.files && e.target.files[0]; if (!f) return;
     if (f.size > 5 * 1024 * 1024) { toast(T('5MB 이하 이미지를 올려 주세요', 'Use an image under 5 MB')); return; }
@@ -1846,7 +1881,9 @@ document.addEventListener('click', async e => {
       case 'logyear': S.logYear = Number(el.dataset.y); render(); break;
       case 'reflclub': S.reflClub = c; render(); break;
       case 'offtab': S.offTab = el.dataset.t; render(); break;
-      case 'memopen': S.memOpen = S.memOpen === el.dataset.v ? null : el.dataset.v; render(); break;
+      case 'memopen': { const o = S.memOpen || (S.memOpen = {}); o[el.dataset.v] = !o[el.dataset.v]; render(); break; }
+      case 'notelevel': { await saveNote(c, el.dataset.v, { level: Number(el.dataset.l) }); render(); break; }
+      case 'notetoggle': { const id = el.dataset.v, f = el.dataset.f, k = el.dataset.k; const nt = noteOf(c, id); const cur = nt[f] || []; const other = f === 'likes' ? 'avoids' : 'likes'; const patch = { [f]: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] }; if (!cur.includes(k) && (nt[other] || []).includes(k)) patch[other] = nt[other].filter(x => x !== k); await saveNote(c, id, patch); render(); break; }
       case 'logtab': S.logTab = el.dataset.t; render(); break;
       case 'dcpclub': S.dcpClub = c; render(); break;
       case 'dcpstep': { const cc = S.dcpClub, py = progYear(); const cur = (((S.clubs[cc] || {}).dcp || {})[py] || {})[el.dataset.f] || 0; const v = Math.max(0, Number(cur) + Number(el.dataset.d)); await Store.update('clubs/' + cc, { dcp: { [py]: { [el.dataset.f]: v } } }); break; }
