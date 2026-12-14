@@ -248,3 +248,15 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
  .rchips{flex-wrap:wrap}
  .rsep{flex-basis:100%;height:8px}
 }
+
+/* club settings: fold/unfold each block */
+.card.foldable>.fhead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card.foldable>.fhead>h2{margin:0!important}
+.card.foldable>.fbody{padding-top:16px}
+.card.foldable.folded>.fbody{display:none}
+.fbtn{width:36px;height:36px;flex:none;background:#F2F3F5;border:0;border-radius:18px;color:#52525B;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fbtn svg{transition:transform .15s}
+.card.folded .fbtn svg{transform:rotate(180deg)}
+/* roster: members who marked themselves absent */
+.rchip.absent{background:#F5E9EB;color:#772432}
+.rchip small{font-size:10px;font-weight:700;margin-left:2px}

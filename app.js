@@ -697,10 +697,15 @@ function meetingSheet(c, mid) {
   return () => {
     const m = S.meetings[c] && S.meetings[c][mid]; if (!m) return `<div class="empty-state">${T('삭제된 모임이에요.', 'This meeting was deleted.')}</div>`;
     const club = S.clubs[c] || {}; const mine = myRolesIn(c, m); const off = isOfficer(c);
+    const meM = myMember(c), absent = absentIds(m), iAbs = !!(meM && absent.includes(meM.id));
+    const absBtn = meM && m.status !== 'final' && m.date >= todayStr() ? `<button class="btn sm ${iAbs ? 'red' : 'sec'}" style="height:36px;flex:none" data-act="absent" data-c="${c}" data-m="${m.id}" aria-pressed="${iAbs}">${iAbs ? T('불참 취소', 'Undo absence') : T('불참', 'Absent')}</button>` : '';
+    const absNames = absent.map(id => ((S.members[c] || {})[id] || {}).name).filter(Boolean);
     const missing = [!club.venue && T('장소', 'venue'), !club.address && T('주소', 'address')].filter(Boolean);
-    return `<div class="row" style="gap:6px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="xs blue" style="font-weight:700">${m.no ? '#' + esc(m.no) : T('회차 미정', 'No. TBD')}</div><h1 class="ell" style="font-size:22px">${esc(clubName(c))}</h1></div><div class="row wrap end" style="gap:6px;flex:none">${off ? `<button class="ibtn" style="background:#F5E9EB;color:#772432;width:36px;height:36px" data-act="delmeetingask" data-c="${c}" data-m="${m.id}" aria-label="${T('모임 삭제', 'Delete meeting')}" title="${T('모임 삭제', 'Delete meeting')}">${IC.trash}</button>` : ''}<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>
+    return `<div class="row" style="gap:6px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="xs blue" style="font-weight:700">${m.no ? '#' + esc(m.no) : T('회차 미정', 'No. TBD')}</div><h1 class="ell" style="font-size:22px">${esc(clubName(c))}</h1></div><div class="row wrap end" style="gap:6px;flex:none">${off ? `<button class="ibtn" style="background:#F5E9EB;color:#772432;width:36px;height:36px" data-act="delmeetingask" data-c="${c}" data-m="${m.id}" aria-label="${T('모임 삭제', 'Delete meeting')}" title="${T('모임 삭제', 'Delete meeting')}">${IC.trash}</button>` : ''}${absBtn}<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>
     <div style="margin:14px 0"><div class="kv"><span>${T('일자', 'Date')}</span><b>${esc(fmtDate(m.date, true))}</b></div><div class="kv"><span>${T('시간', 'Time')}</span><b>${esc(fmtRange(m.start, m.end))}</b></div><div class="kv"><span>${T('장소', 'Venue')}</span><b class="ell">${esc(club.venue || '-')}</b></div><div class="kv"><span>${T('주소', 'Address')}</span><div class="row" style="gap:6px;min-width:0"><b class="grow" style="min-width:0;line-height:1.4">${esc(club.address || '-')}</b>${club.address ? `<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="copyaddr" data-c="${c}" aria-label="${T('주소 복사', 'Copy address')}">${IC.copy}</button>` : ''}${mapsHtml(club)}</div></div>
     <div class="kv" style="margin-top:6px"><span>${T('내가 맡은 역할', 'My role')}</span><div class="row" style="gap:6px;min-width:0"><b class="grow" style="min-width:0">${mine.length ? esc(mine.map(k => roleName(k, m)).join(', ')) : `<span class="muted small">${T('없음', 'None')}</span>`}</b>${!mine.length && m.status !== 'final' && m.date >= todayStr() ? `<button class="btn sm" style="flex:none" data-act="openreserve" data-c="${c}" data-m="${m.id}">${T('역할 예약', 'Book a role')}</button>` : ''}</div></div></div>
+    ${iAbs ? `<div class="warnbox" style="margin-bottom:10px"><b class="small red">${T('이 모임에 불참으로 표시했어요', 'You marked yourself absent')}</b>${mine.length ? `<span class="xs muted">${T('맡은 역할은 그대로예요. 필요하면 역할 예약 화면에서 취소해 주세요.', 'Your roles are unchanged. Cancel them on the roles page if needed.')}</span>` : ''}</div>` : ''}
+    ${absNames.length && (off || !iAbs) ? `<p class="xs muted" style="margin:0 0 10px">${T('불참', 'Absent')} ${absNames.length}${T('명', '')} · ${esc(absNames.join(', '))}</p>` : ''}
     ${missing.length ? `<div class="warnbox" style="margin-bottom:10px"><span class="small red">${T(`${missing.join('·')} 정보가 비어 있어요. 클럽 설정에서 채워 주세요.`, `Missing ${missing.join(' & ')}. Fill it in club settings.`)}</span></div>` : ''}
     ${mine.includes('gram') && !m.wod ? `<div class="warnbox" style="margin-bottom:10px"><b class="small red">${T('오늘의 단어를 아직 정하지 않았어요', 'Word of the Day is not set')}</b><span class="xs muted">${T('모임 전까지 정하면 아젠다에 자동으로 들어가요.', 'It goes into the agenda automatically.')}</span><div class="row end"><button class="btn sm" data-act="editfield" data-c="${c}" data-m="${m.id}" data-f="wod">${T('오늘의 단어 입력하기', 'Enter WOD')}</button></div></div>` : ''}
     
@@ -710,6 +715,7 @@ function meetingSheet(c, mid) {
 }
 
 /* ================= reserve / roles page ================= */
+const absentIds = m => Object.entries((m && m.absent) || {}).filter(([, v]) => v).map(([k]) => k);
 function getM(c, mid) { return (S.meetings[c] || {})[mid] || null; }
 function vReserve() {
   const { c, m: mid } = S.sub || {}; const m = getM(c, mid);
@@ -774,12 +780,13 @@ async function assignRole(c, mid, k, who) {
 }
 function rosterPanel(c, mid) {
   const m = getM(c, mid);
+  const abs = new Set(absentIds(m));
   const used = new Set(Object.values((m && m.roles) || {}).filter(Boolean).map(e => e.mid ? 'm:' + e.mid : 'g:' + norm(e.name)));
   const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, name: x.name || '', officer: !!x.officer })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
   const gs = guestsOf(c);
   const tab = S.rtab === 'g' ? 'g' : 'm'; const open = S.rosterOpen !== false;
   const pick = S.pick || {};
-  const chip = (kind, key, label, extra) => `<span class="rchip${used.has(kind + ':' + (kind === 'g' ? norm(key) : key)) ? ' used' : ''}${pick.kind === kind && pick.key === key ? ' on' : ''}" data-rkind="${kind}" data-rkey="${esc(key)}" role="button" tabindex="0">${esc(label)}${extra || ''}</span>`;
+  const chip = (kind, key, label, extra) => `<span class="rchip${used.has(kind + ':' + (kind === 'g' ? norm(key) : key)) ? ' used' : ''}${kind === 'm' && abs.has(key) ? ' absent' : ''}${pick.kind === kind && pick.key === key ? ' on' : ''}" data-rkind="${kind}" data-rkey="${esc(key)}" role="button" tabindex="0"${kind === 'm' && abs.has(key) ? ` title="${T('불참', 'Absent')}"` : ''}>${kind === 'm' && abs.has(key) ? `<s>${esc(label)}</s><small>${T('불참', 'absent')}</small>` : esc(label)}${extra || ''}</span>`;
   return `<aside class="roster ${open ? 'open' : ''}" data-tab="${tab}" data-c="${c}" data-m="${mid}">
     <div class="rhead"><div class="seg rtabs" id="rtabs">${[['m', T('멤버', 'Members'), ms.length], ['g', T('게스트', 'Guests'), gs.length]].map(([v, l, n]) => `<button class="${tab === v ? 'on' : ''}" data-act="rtab" data-v="${v}">${l} <span class="rcount">${n}</span></button>`).join('')}</div><button class="ibtn rfold" data-act="rfold" aria-label="${open ? T('목록 접기', 'Hide list') : T('목록 펼치기', 'Show list')}">${open ? '▾' : '▴'}</button></div>
     <div class="rpages" id="rpages">
@@ -1634,6 +1641,8 @@ document.addEventListener('click', async e => {
       case 'login': { try { sessionStorage.setItem('toastmate-auth', S.authMode === 'signup' ? 'signup' : 'signin'); if (location.pathname !== BASE) sessionStorage.setItem('toastmate-route', location.pathname); } catch (x) {} const { error } = await Store.supa.auth.signInWithOAuth({ provider: el.dataset.p, options: { redirectTo: location.origin + BASE } }); if (error) toast(T('로그인을 시작하지 못했어요', 'Could not start sign-in')); break; }
       case 'logout': await Store.supa.auth.signOut(); location.replace(location.pathname); break;
       case 'back': if (S.view === 'reflect' && S.draft.refl && !S.draft.rdone && (!S.draft.redit || S.draft.rdirty)) { reflKeep(); rDraftSave(); } S.draft = {}; S.sheet = null; go(S.backTo || 'home'); break;
+      case 'absent': { const me = myMember(c); const m = getM(c, mid); if (!me || !m) return; const on = !absentIds(m).includes(me.id); await Store.update(mPath(c, mid), { absent: { [me.id]: on ? true : null } }); toast(on ? T('불참으로 표시했어요', 'Marked absent') : T('불참을 취소했어요', 'Absence removed')); render(); break; }
+      case 'foldcard': { const k = el.dataset.k; S.fold = S.fold || {}; S.fold[k] = !S.fold[k]; const card = el.closest('.card'); if (card) card.classList.toggle('folded', S.fold[k]); el.setAttribute('aria-expanded', String(!S.fold[k])); el.setAttribute('aria-label', S.fold[k] ? T('펼치기', 'Expand') : T('접기', 'Collapse')); break; }
       case 'closesheet': S.sheet = null; S.draft.sp = null; render(); break;
       case 'club': S.curClub = c; render(); break;
       case 'lang': keepInputs(); { const keep = {}; $app.querySelectorAll('input[id],select[id]').forEach(i => keep[i.id] = i.value); S._keep = keep; } S.lang = el.dataset.l; try { localStorage.setItem('toastmate-lang', S.lang); } catch (x) {} document.documentElement.lang = S.lang; if (S.me && S.me.name) Store.update('people/' + S.uid, { lang: S.lang }); render(); break;
@@ -2060,6 +2069,17 @@ async function joinClub(c) {
   if (Store.supa && S.me.names) setTimeout(() => { const mm = myMember(c); if (mm) Store.update(`clubs/${c}/members/${mm.id}`, { names: namesOf(S.me) }).catch(() => {}); }, 1500);
 }
 function afterRender() {
+  if (S.view === 'clubset') {
+    const fold = S.fold || (S.fold = {});
+    document.querySelectorAll('.main .card').forEach(card => {
+      const h = card.firstElementChild; if (!h || h.tagName !== 'H2' || card.parentElement.closest('.card')) return;
+      const key = h.textContent.trim(); const head = document.createElement('div'); head.className = 'fhead';
+      card.insertBefore(head, h); head.appendChild(h);
+      head.insertAdjacentHTML('beforeend', `<button class="ibtn fbtn" data-act="foldcard" data-k="${esc(key)}" aria-expanded="${!fold[key]}" aria-label="${fold[key] ? T('펼치기', 'Expand') : T('접기', 'Collapse')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>`);
+      const body = document.createElement('div'); body.className = 'fbody'; while (head.nextSibling) body.appendChild(head.nextSibling);
+      card.appendChild(body); card.classList.add('foldable'); card.classList.toggle('folded', !!fold[key]);
+    });
+  }
   document.querySelectorAll('.segfade').forEach(w => { const sc = w.querySelector('.segs'); if (!sc) return; const upd = () => w.classList.toggle('end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2); const on = sc.querySelector('.on'); if (on && on.offsetLeft + on.offsetWidth > sc.clientWidth) sc.scrollLeft = on.offsetLeft - 40; upd(); sc.addEventListener('scroll', upd, { passive: true }); });
   { const wc = document.getElementById('wrapcv'); if (wc) { drawWrapped(wc); (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { if (document.getElementById('wrapcv') === wc) drawWrapped(wc); }); if (!appLogoImg.complete) appLogoImg.onload = () => drawWrapped(wc); } }
   if (S._keep) { for (const id in S._keep) { const i = document.getElementById(id); if (i) i.value = S._keep[id]; } S._keep = null; }

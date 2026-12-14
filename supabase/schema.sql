@@ -189,14 +189,14 @@ create trigger b_member_guard before update on public.members
   for each row execute function public.tm_member_guard();
 
 -- Members who are not officers may book or cancel only their own roles,
--- add or remove only themselves as Table Topics speakers,
+-- add or remove only themselves as Table Topics speakers, mark only themselves absent,
 -- and edit the theme (Toastmaster), Word of the Day (Grammarian) or the Discussion/Debate topic
 -- (that session's master) only when they hold that role.
 create or replace function public.tm_meeting_guard()
 returns trigger language plpgsql set search_path = public as $$
 declare
   me text; k text; o jsonb; n jsonb;
-  free_keys text[] := array['roles', 'tts', 'theme', 'tq', 'wod', 'wodMeaning', 'wodExample', 'dsTopic', 'dbTopic'];
+  free_keys text[] := array['roles', 'tts', 'theme', 'tq', 'wod', 'wodMeaning', 'wodExample', 'dsTopic', 'dbTopic', 'absent'];
 begin
   if auth.uid() is null or public.tm_is_officer(old.club_id) then return new; end if;
   me := public.tm_my_member(old.club_id);
@@ -217,6 +217,11 @@ begin
   if (select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(coalesce(old.data -> 'tts', '[]')) e where e ->> 'mid' is distinct from me)
      is distinct from
      (select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(coalesce(new.data -> 'tts', '[]')) e where e ->> 'mid' is distinct from me) then
+    raise exception 'TM_OFFICERS_ONLY';
+  end if;
+
+  -- absences: a member may mark or unmark only themselves
+  if (coalesce(old.data -> 'absent', '{}') - me) is distinct from (coalesce(new.data -> 'absent', '{}') - me) then
     raise exception 'TM_OFFICERS_ONLY';
   end if;
 
