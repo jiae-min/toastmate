@@ -340,6 +340,15 @@ function myRolesIn(c, m) {
   if (Array.isArray(m.tts) && m.tts.some(e => e && e.mid === me.id)) out.push('tts');
   return out;
 }
+function memberRecords(c, id) { // finalized meetings of club c, one entry per role member id held
+  const out = [];
+  for (const m of meetingsOf(c)) {
+    if (m.status !== 'final') continue;
+    for (const [k, e] of Object.entries(m.roles || {})) if (e && e.mid === id) out.push({ club: c, meeting: m, key: k, type: roleType(k), date: m.date });
+    if (Array.isArray(m.tts) && m.tts.some(e => e && e.mid === id)) out.push({ club: c, meeting: m, key: 'tts', type: 'tts', date: m.date });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
 function myRecords() { // finalized meetings, one entry per role held
   const out = [];
   for (const c of myClubIds()) for (const m of meetingsOf(c)) {
@@ -383,7 +392,9 @@ function meetingBySeg(c, seg) { const ms = S.meetings[c]; if (!ms) return undefi
 function routeOf() {
   const v = S.view, sub = S.sub || {};
   if (v === 'home') return '';
-  if (['meetings', 'log', 'settings', 'profile'].includes(v)) return v + '/';
+  if (v === 'log') return 'log/' + (S.logTab === 'path' ? 'pathways' : 'reflection') + '/';
+  if (v === 'officer') return 'officer/' + (S.offTab === 'members' ? 'members' : 'dcp') + '/';
+  if (['meetings', 'settings', 'profile'].includes(v)) return v + '/';
   if (v === 'summary') return 'summary/' + (S.year === 'all' ? 'total' : S.year);
   if (v === 'clubset') return sub.c && S.clubs[sub.c] ? 'settings/' + encodeURIComponent(clubSlug(sub.c)) : null;
   if (v === 'reserve' || v === 'export') { const m = sub.c && getM(sub.c, sub.m); return m ? (v === 'reserve' ? 'role-signup/' : 'agenda/') + encodeURIComponent(clubSlug(sub.c)) + '/' + encodeURIComponent(meetingSeg(sub.c, m)) : null; }
@@ -401,7 +412,9 @@ function parseRoute() {
   p = p.replace(/(^|\/)index\.html$/, '').replace(/^\/+|\/+$/g, '');
   const [a, b, c] = p.split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
   if (!a) { const h = (location.hash || '').slice(1); return { view: ['home', 'meetings', 'log', 'summary', 'settings'].includes(h) ? h : 'home' }; } // old #links
-  if (['meetings', 'log', 'settings', 'profile'].includes(a) && !b) return { view: a };
+  if (a === 'log') return { view: 'log', logTab: b === 'pathways' ? 'path' : 'refl' };
+  if (a === 'officer') return { view: 'officer', offTab: b === 'members' ? 'members' : 'dcp' };
+  if (['meetings', 'settings', 'profile'].includes(a) && !b) return { view: a };
   if (a === 'summary') return { view: 'summary', year: b === 'total' || b === 'all' ? 'all' : /^\d{4}$/.test(b || '') ? Number(b) : null };
   if (a === 'settings') return { view: 'clubset', club: b };
   if ((a === 'role-signup' || a === 'agenda') && b && c) return { view: a === 'agenda' ? 'export' : 'reserve', club: b, meeting: c };
@@ -411,6 +424,7 @@ function parseRoute() {
 function applyRoute(r) {
   S.sheet = null; S.draft = {}; S.pick = null; S.sub = null; S.view = r.view;
   if (r.view === 'summary' && r.year) S.year = r.year;
+  if (r.logTab) S.logTab = r.logTab; if (r.offTab) S.offTab = r.offTab;
   S.route = r.club ? { ...r, t0: Date.now() } : null;
   if (r.club) S.backTo = r.view === 'clubset' ? 'settings' : 'meetings';
 }
@@ -436,6 +450,7 @@ const IC = {
   home: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2h-3v-6h-6v6H6a2 2 0 0 1-2-2z"/></svg>',
   meetings: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.8-3.2 3.2-5 6-5s5.2 1.8 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.4 0 4.3 1.5 5 4"/></svg>',
   log: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 21.5L6.6 12.2a2 2 0 0 1 .2-2.3L9.2 7h5.6l2.4 2.9a2 2 0 0 1 .2 2.3z"/><path d="M9.2 7V3.5h5.6V7"/><path d="M12 21.5v-7.3"/><circle cx="12" cy="12.4" r="1.5"/></svg>',
+  officer: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2.5h6V4"/><path d="M8.5 11l2 2 4-4"/><path d="M8 17h8"/></svg>',
   summary: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z" stroke-linejoin="round"/></svg>',
   settings: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.26 5.56 L9.84 2.65 L14.16 2.65 L14.74 5.56 L16.21 6.41 L19.02 5.45 L21.18 9.19 L18.95 11.15 L18.95 12.85 L21.18 14.81 L19.02 18.55 L16.21 17.59 L14.74 18.44 L14.16 21.35 L9.84 21.35 L9.26 18.44 L7.79 17.59 L4.98 18.55 L2.82 14.81 L5.05 12.85 L5.05 11.15 L2.82 9.19 L4.98 5.45 L7.79 6.41 Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/></svg>',
   back: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#18181B" stroke-width="2.4" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>',
@@ -470,9 +485,9 @@ function page() {
   if (!S.me || !S.me.name) return onboardingProfile();
   if (!myClubIds().length && S.view !== 'clubjoin' && S.view !== 'clubnew') return `<div class="main">${clubJoin(true)}</div>${S.toastMsg ? `<div class="toast">${esc(S.toastMsg)}</div>` : ''}`;
   if (resolveRoute()) { setTimeout(scheduleRender, 500); return `<div class="main"><div class="empty-state" style="padding-top:30vh">${logoSvg(56)}<p>${T('불러오는 중…', 'Loading…')}</p></div></div>`; }
-  const views = { home: vHome, meetings: vMeetings, log: vLog, summary: vSummary, settings: vSettings, reserve: vReserve, paste: vPaste, flow: vFlow, export: vExport, reflect: vReflect, clubset: vClubSettings, clubjoin: () => clubJoin(false), clubnew: vClubNew, profile: vProfile, admins: vAdmins };
+  const views = { home: vHome, meetings: vMeetings, log: vLog, summary: vSummary, officer: vOfficer, settings: vSettings, reserve: vReserve, paste: vPaste, flow: vFlow, export: vExport, reflect: vReflect, clubset: vClubSettings, clubjoin: () => clubJoin(false), clubnew: vClubNew, profile: vProfile, admins: vAdmins };
   const body = (views[S.view] || vHome)();
-  const tabs = [['home', T('홈', 'Home')], ['meetings', T('모임', 'Meetings')], ['log', T('기록', 'Log')], ['summary', T('결산', 'Summary')], ['settings', T('설정', 'Settings')]];
+  const tabs = [['home', T('홈', 'Home')], ['meetings', T('모임', 'Meetings')], ['log', T('기록', 'Log')], ['summary', T('결산', 'Summary')], ...(myClubIds().some(isOfficer) ? [['officer', T('운영', 'Officer')]] : []), ['settings', T('설정', 'Settings')]];
   const navOn = v => (S.view === v || (v === 'log' && S.view === 'reflect' && S.backTo === 'log') || (v === 'meetings' && (['reserve', 'paste', 'flow', 'export'].includes(S.view) || (S.view === 'reflect' && S.backTo !== 'log'))) || (v === 'settings' && ['clubset', 'clubjoin', 'clubnew', 'admins'].includes(S.view)));
   const side = `<aside class="side"><div class="row" style="padding:0 6px 18px">${logoSvg(40)}<h2 class="blue">ToastMate</h2></div>${tabs.map(([v, l]) => `<a data-act="go" data-v="${v}" class="${navOn(v) ? 'on' : ''}">${IC[v]}${l}</a>`).join('')}<div style="flex:1"></div><a class="me ${S.view === 'profile' ? 'on' : ''}" data-act="go" data-v="profile" aria-label="${T('내 정보 수정', 'Edit my profile')}"><span class="av">${esc(Array.from(S.me.name || '?')[0].toUpperCase())}</span><span class="grow" style="min-width:0"><b class="small ell" style="display:block">${esc(S.me.name)}</b><span class="xs muted">${adminRole(S.uid) === 'owner' ? T('서버 관리자', 'Server admin') : adminRole(S.uid) === 'admin' ? T('관리자', 'Admin') : T('내 정보 수정', 'Edit profile')}</span></span></a>${S.mode === 'supa' ? `<button class="sideout" data-act="logout">${T('로그아웃', 'Sign out')}</button>` : ''}</aside>`;
   const nav = `<nav class="nav">${tabs.map(([v, l]) => `<a data-act="go" data-v="${v}" class="${navOn(v) ? 'on' : ''}"><i>${IC[v]}</i>${l}</a>`).join('')}</nav>`;
@@ -607,7 +622,7 @@ function homeNext(c, m, off) {
     ${homeCta(c, m, mine, open)}</div>
     <div class="card"><div class="row between wrap" style="margin-bottom:12px"><h2 class="blue">${T('빈 역할', 'Open roles')}</h2><div class="row end" style="gap:6px">${off ? `<button class="ibtn tool" data-act="copytext" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트 반출', 'Copy text')}" title="${T('텍스트 반출', 'Copy text')}">${IC.copy}</button><button class="ibtn tool" data-act="openpaste" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트로 입력', 'Paste text')}" title="${T('텍스트로 입력', 'Paste text')}">${IC.paste}</button><button class="ibtn tool red bigico" data-act="openreserve" data-c="${c}" data-m="${m.id}" aria-label="${T('역할 예약하기', 'Book roles')}" title="${T('역할 예약하기', 'Book roles')}">${IC.pen}</button>` : ''}<button class="ibtn tool red" data-act="openexport" data-c="${c}" data-m="${m.id}" aria-label="${T('아젠다 보기', 'Agenda')}" title="${T('아젠다 보기', 'Agenda')}">${IC.agenda}</button></div></div>
     <div class="slots">${[['tm', 'ge', ...leaderKeys(m)], ['sp1', 'sp2', 'sp3'], ['ev1', 'ev2', 'ev3'], ['timer', 'gram', 'ah']].map((r, i, a) => `<div class="grid3" style="${i < a.length - 1 ? 'margin-bottom:8px' : ''}">${r.map(k => slot(c, m, k)).join('')}</div>`).join('')}</div>
-    <div class="row wrap end xs muted" style="gap:6px 12px;margin-top:10px"><span style="font-weight:700">${T('눌러서 예약·취소', 'Tap to book & cancel')}</span><span class="row wrap" style="gap:6px 12px"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #E6E9EB;display:inline-block"></i>${T('빈 역할', 'Open')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#E5EDF2;display:inline-block"></i>${T('예약됨', 'Booked')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#772432;display:inline-block"></i>${T('내 역할', 'Mine')}</span></span></div></div>`;
+    <div class="row wrap between xs muted" style="gap:6px 12px;margin-top:10px"><span style="font-weight:700">${T('눌러서 예약·취소', 'Tap to book & cancel')}</span><span class="row wrap" style="gap:6px 12px"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px #E6E9EB;display:inline-block"></i>${T('빈 역할', 'Open')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#E5EDF2;display:inline-block"></i>${T('예약됨', 'Booked')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#772432;display:inline-block"></i>${T('내 역할', 'Mine')}</span></span></div></div>`;
   }
   return next;
 }
@@ -701,7 +716,7 @@ function meetingSheet(c, mid) {
     const absBtn = meM && m.status !== 'final' && m.date >= todayStr() ? `<button class="btn sm ${iAbs ? 'absoff' : 'abson'}" style="height:36px;flex:none" data-act="absent" data-c="${c}" data-m="${m.id}" aria-pressed="${iAbs}">${iAbs ? T('불참 취소', 'Undo absence') : T('불참', 'Absent')}</button>` : '';
     const absNames = absent.map(id => ((S.members[c] || {})[id] || {}).name).filter(Boolean);
     const missing = [!club.venue && T('장소', 'venue'), !club.address && T('주소', 'address')].filter(Boolean);
-    return `<div class="row" style="gap:6px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="xs blue" style="font-weight:700">${m.no ? '#' + esc(m.no) : T('회차 미정', 'No. TBD')}</div><h1 class="ell" style="font-size:22px">${esc(clubName(c))}</h1></div><div class="row wrap end" style="gap:6px;flex:none">${off ? `<button class="ibtn" style="background:#F5E9EB;color:#772432;width:36px;height:36px" data-act="delmeetingask" data-c="${c}" data-m="${m.id}" aria-label="${T('모임 삭제', 'Delete meeting')}" title="${T('모임 삭제', 'Delete meeting')}">${IC.trash}</button>` : ''}${absBtn}<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>
+    return `<div class="row" style="gap:6px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="xs blue" style="font-weight:700">${m.no ? '#' + esc(m.no) : T('회차 미정', 'No. TBD')}</div><h1 class="ell" style="font-size:22px">${esc(clubName(c))}</h1></div><div class="row wrap end" style="gap:6px;flex:none">${absBtn}${off ? `<button class="ibtn" style="background:#F5E9EB;color:#772432;width:36px;height:36px" data-act="delmeetingask" data-c="${c}" data-m="${m.id}" aria-label="${T('모임 삭제', 'Delete meeting')}" title="${T('모임 삭제', 'Delete meeting')}">${IC.trash}</button>` : ''}<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>
     ${iAbs ? `<div class="warnbox" style="margin:14px 0 0"><b class="small red">${T('이 모임에 불참한다고 해놨어요.', "You've said you'll miss this meeting.")}</b>${mine.length ? `<span class="xs muted">${T('맡은 역할은 그대로예요. 필요하면 역할 예약 화면에서 취소해 주세요.', 'Your roles are unchanged. Cancel them on the roles page if needed.')}</span>` : ''}</div>` : ''}
     <div style="margin:14px 0"><div class="kv"><span>${T('일자', 'Date')}</span><b>${esc(fmtDate(m.date, true))}</b></div><div class="kv"><span>${T('시간', 'Time')}</span><b>${esc(fmtRange(m.start, m.end))}</b></div><div class="kv"><span>${T('장소', 'Venue')}</span><b class="ell">${esc(club.venue || '-')}</b></div><div class="kv"><span>${T('주소', 'Address')}</span><div class="row" style="gap:6px;min-width:0"><b class="grow" style="min-width:0;line-height:1.4">${esc(club.address || '-')}</b>${club.address ? `<button class="ibtn" style="background:#F2F3F5;width:36px;height:36px" data-act="copyaddr" data-c="${c}" aria-label="${T('주소 복사', 'Copy address')}">${IC.copy}</button>` : ''}${mapsHtml(club)}</div></div>
     <div class="kv" style="margin-top:6px"><span>${T('내가 맡은 역할', 'My role')}</span><div class="row" style="gap:6px;min-width:0"><b class="grow" style="min-width:0">${mine.length ? esc(mine.map(k => roleName(k, m)).join(', ')) : `<span class="muted small">${T('없음', 'None')}</span>`}</b>${!mine.length && m.status !== 'final' && m.date >= todayStr() ? `<button class="btn sm" style="flex:none" data-act="openreserve" data-c="${c}" data-m="${m.id}">${T('역할 예약', 'Book a role')}</button>` : ''}</div></div></div>
@@ -1262,13 +1277,14 @@ async function saveFile(filename, blob) {
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast(T('복사했어요', 'Copied')); return true; } catch (e) { S.sheet = () => `<h2>${T('아래 텍스트를 길게 눌러 복사하세요', 'Copy the text below')}</h2><textarea class="inp" style="margin-top:12px" readonly>${esc(text)}</textarea>`; render(); return false; } }
 
 /* ================= log (pathways) ================= */
-function pathwaysProgress() {
-  const rec = myRecords(); const used = new Set();
-  const scs = ((S.me && S.me.scs) || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')); let scsi = 0;
+// rec: role records (default: mine); prof: profile with manual checks (null when it isn't readable, e.g. another member)
+function pathwaysProgress(rec = myRecords(), prof = S.me) {
+  const used = new Set();
+  const scs = ((prof && prof.scs) || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')); let scsi = 0;
   const res = {};
   for (const lv of [1, 2, 3, 4]) {
     res[lv] = LEVEL_REQS[lv].map(rq => {
-      if (rq.manual) { const man = ((S.me && S.me.manual) || {})[rq.manual]; if (man) return { rq, done: true, date: man }; const e = scs[scsi]; if (e) { scsi++; return { rq, done: true, scs: e }; } return { rq, done: false }; }
+      if (rq.manual) { if (prof === null) return { rq, done: false, unknown: true }; const man = ((prof && prof.manual) || {})[rq.manual]; if (man) return { rq, done: true, date: man }; const e = scs[scsi]; if (e) { scsi++; return { rq, done: true, scs: e }; } return { rq, done: false }; }
       const i = rec.findIndex((r, idx) => !used.has(idx) && rq.of.includes(r.type));
       if (i >= 0) { used.add(i); return { rq, done: true, rec: rec[i] }; }
       return { rq, done: false };
@@ -1286,16 +1302,14 @@ function monthGroups(items, row) { // items sorted newest first, each with .date
   return groups.map((g, i) => { const [yy, mm] = g.k.split('-').map(Number); return `<div style="${i ? 'border-top:1px solid #E6E9EB;margin-top:10px;padding-top:14px' : 'padding-top:4px'}"><h3 style="margin-bottom:2px">${T(`${mm}월`, MON_FULL_EN[mm - 1])}</h3>${g.items.map(row).join('')}</div>`; }).join('');
 }
 function vLog() {
-  const tab = S.logTab || 'refl';
+  const tab = S.logTab === 'path' ? 'path' : 'refl';
   const level = Number((S.me && S.me.level) || 1);
-  const tabs = `<div class="seg" style="margin:16px 12px 12px;background:#fff">${[['refl', T('복기', 'Reflection')], ['path', T('패스웨이', 'Pathways')], ...(myClubIds().some(isOfficer) ? [['dcp', 'DCP']] : [])].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" style="${tab === k ? 'background:#F2F3F5' : ''}" data-act="logtab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg" style="margin:16px 12px 12px;background:#fff">${[['refl', T('복기', 'Reflection')], ['path', T('패스웨이', 'Pathways')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" style="${tab === k ? 'background:#F2F3F5' : ''}" data-act="logtab" data-t="${k}">${l}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'path') {
     const pr = pathwaysProgress(); const all = Object.values(pr).flat(); const done = all.filter(x => x.done).length;
     body = `<div class="card"><div class="row between"><h2 class="blue">${T('레벨별 필수 역할', 'Required roles by level')}</h2><span class="small">${T('전체', 'All')} <b>${done} / ${all.length}</b></span></div><div class="bar" style="margin-top:10px"><i style="width:${all.length ? done / all.length * 100 : 0}%"></i></div><p class="xs muted" style="margin:10px 0 0">${T('운영진이 모임을 완료 처리하면 맡은 역할이 날짜·회차와 함께 자동으로 체크돼요. Successful Club Series 발표는 동그라미를 눌러 직접 체크해요.', 'Roles are checked when officers complete a meeting. Tap the circle to tick Successful Club Series presentations.')}</p></div>
     ${[1, 2, 3, 4].map(lv => { const items = pr[lv]; const n = items.filter(x => x.done).length; return `<div class="card"><div class="row between" style="margin-bottom:4px"><h2>${T('레벨', 'Level')} ${lv}</h2><span class="tag ${n === items.length ? '' : 'gray'}">${n === items.length ? T('완료', 'Done') + ' ' : ''}${n}/${items.length}</span></div><div class="list">${items.map(x => `<div class="li"><span class="check ${x.done ? 'on' : 'off'}" ${x.rq.manual && !x.scs ? `data-act="manual" data-k="${x.rq.manual}" style="cursor:pointer" role="checkbox" aria-checked="${x.done}"` : ''}>${x.done ? IC.ok : ''}</span><div class="grow"><b class="small">${esc(T(x.rq.ko, x.rq.en))}</b>${x.scs ? `<div class="xs muted">${esc(x.scs.title)}</div>` : x.rq.manual && !x.done ? `<div class="xs muted">${T('발표했다면 눌러서 체크', 'Tap to tick when done')}</div>` : ''}</div><span class="xs muted" style="text-align:right;white-space:nowrap;flex:none">${x.rec ? `${shortD(x.rec.date)} ${esc(meetingLabel(x.rec.club, x.rec.meeting))}` : x.scs ? shortD(x.scs.date) : x.date ? shortD(x.date) : T('대기', 'Pending')}</span></div>`).join('')}</div></div>`; }).join('')}`;
-  } else if (tab === 'dcp') {
-    body = dcpView();
   } else {
     const ids = myClubIds(); const rf = ids.length >= 2 ? (S.reflClub || 'all') : 'all';
     const list = Object.entries(S.refl).map(([id, v]) => ({ id, ...v })).filter(r => (r.date || '').startsWith(String(logYear()))).filter(r => rf === 'all' || (rf === 'out' ? !r.meeting : r.club === rf)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.savedAt || 0) - (a.savedAt || 0));
@@ -1329,7 +1343,7 @@ function dcpCalc(x) {
   if (qualifies) { if (n >= 10 && members >= 25) level = 'smedley'; else if (n >= 9 && members >= 20) level = 'president'; else if (n >= 7 && (members >= 20 || growth >= 5)) level = 'select'; else if (n >= 5) level = 'dist'; }
   return { met, n, members, growth, qualifies, level };
 }
-function dcpView() {
+function dcpView(noSwitch) {
   const offs = myClubIds().filter(isOfficer); if (!S.dcpClub || !offs.includes(S.dcpClub)) S.dcpClub = offs[0];
   const c = S.dcpClub, py = progYear(); const x = { l1: 0, l2: 0, l3: 0, l4: 0, newm: 0, t1: 0, t2: 0, base: 0, members: 0, ...(((S.clubs[c] || {}).dcp || {})[py] || {}) };
   const r = dcpCalc(x);
@@ -1354,7 +1368,7 @@ function dcpView() {
   }
   const step = (f, label, max) => `<div class="li"><div class="grow small">${label}</div><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="-1" aria-label="-">−</button><b style="width:34px;text-align:center">${x[f] || 0}</b><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="1" aria-label="+">+</button>${max ? `<span class="xs muted" style="width:28px">/${max}</span>` : '<span style="width:28px"></span>'}</div>`;
   const tog = (f, label) => `<div class="li"><div class="grow small">${label}</div><button class="check ${x[f] ? 'on' : 'off'}" style="border:${x[f] ? '0' : '2px solid #C8CDCD'};cursor:pointer;background:${x[f] ? '#772432' : 'transparent'}" data-act="dcptog" data-f="${f}" role="checkbox" aria-checked="${!!x[f]}">${x[f] ? IC.ok : ''}</button></div>`;
-  return `${offs.length > 1 ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : ''}
+  return `${offs.length > 1 && !noSwitch ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : ''}
   <div class="card"><div class="row between" style="align-items:flex-start;gap:12px"><div><h2>${headline}</h2><div class="xs muted">${py} (${T('7월 1일 ~ 6월 30일', 'Jul 1 – Jun 30')})</div></div><b class="blue" style="font-family:Montserrat;font-size:26px">${r.n}<span class="small muted">/10</span></b></div>
   <div class="bar" style="margin:12px 0"><i style="width:${r.n * 10}%"></i></div>
   ${nextLine ? `<p class="small" style="margin:0;font-weight:700">${nextLine}</p>` : ''}
@@ -1363,6 +1377,31 @@ function dcpView() {
   <div class="card"><h2 style="margin-bottom:4px">${T('교육 · 회원', 'Education & membership')}</h2><div class="list">${step('l1', T('레벨 1 수료자', 'Level 1 awards'), 4)}${step('l2', T('레벨 2 수료자', 'Level 2 awards'), 4)}${step('l3', T('레벨 3 수료자', 'Level 3 awards'), 2)}${step('l4', T('레벨 4·패스 완료·DTM', 'Level 4 / Path / DTM'), 2)}${step('newm', T('신규·이중·재가입 회원', 'New, dual, reinstating members'), 8)}</div></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('교육 이수 · 행정', 'Training & admin')}</h2><div class="list">${step('t1', T('1차 교육 이수 운영진 (6–8월)', 'Officers trained, Jun–Aug'), 4)}${step('t2', T('2차 교육 이수 운영진 (11–2월)', 'Officers trained, Nov–Feb'), 4)}${tog('dues', T('회비 기한 내 납부 (8명, 갱신 3명 이상)', 'Dues on time (8 members, 3+ renewing)'))}${tog('olist', T('운영진 명단 기한 내 제출', 'Officer list on time'))}</div></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('자격 요건', 'Qualifying')}</h2><div class="list">${tog('csp', T('클럽 성공 계획 제출 (9월 30일까지)', 'Club Success Plan by Sep 30'))}${step('base', T('7월 1일 기준 회원 수', 'Membership base (Jul 1)'), 0)}${step('members', T('현재 회원 수', 'Current members'), 0)}</div><p class="xs muted" style="margin:8px 0 0">${T(`순증가 ${r.growth}명 · 공식 진행 상황은 dashboards.toastmasters.org에서 확인하세요.`, `Net growth ${r.growth} · Official progress: dashboards.toastmasters.org`)}</p></div>`;
+}
+
+/* ================= officer page: DCP + members' Pathways roles ================= */
+function vOfficer() {
+  const offs = myClubIds().filter(isOfficer);
+  if (!offs.length) return `<div class="card empty-state">${T('운영진만 볼 수 있어요.', 'For club officers only.')}</div>`;
+  if (!S.dcpClub || !offs.includes(S.dcpClub)) S.dcpClub = offs[0];
+  const c = S.dcpClub, tab = S.offTab === 'members' ? 'members' : 'dcp';
+  const tabs = `<div class="seg" style="margin:16px 12px 12px;background:#fff">${[['dcp', 'DCP'], ['members', T('멤버 관리', 'Members')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" style="${tab === k ? 'background:#F2F3F5' : ''}" data-act="offtab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const sw = offs.length > 1 ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : '';
+  return tabs + sw + (tab === 'dcp' ? dcpView(true) : memberPathways(c));
+}
+function memberPathways(c) {
+  const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, ...x })).filter(x => x.name).sort((a, b) => (!!a.officer - !!b.officer) || a.name.localeCompare(b.name));
+  const rows = ms.map(x => {
+    const pr = pathwaysProgress(memberRecords(c, x.id), null);
+    const lvls = [1, 2, 3, 4].map(lv => { const it = pr[lv].filter(i => !i.unknown); const n = it.filter(i => i.done).length; return { lv, n, of: it.length, left: it.filter(i => !i.done) }; });
+    const next = lvls.find(l => l.n < l.of);
+    const open = S.memOpen === x.id;
+    const chips = lvls.map(l => `<span class="tag ${l.n === l.of ? '' : 'gray'}">L${l.lv} ${l.n}/${l.of}</span>`).join('');
+    const need = next ? `<div class="xs" style="margin-top:6px"><b>${T(`레벨 ${next.lv}까지`, `To Level ${next.lv}`)}</b> <span class="muted">${esc(next.left.map(i => T(i.rq.ko, i.rq.en)).join(', '))}</span></div>` : `<div class="xs blue" style="margin-top:6px;font-weight:700">${T('레벨 1~4 필수 역할을 모두 했어요', 'All required roles for Levels 1–4 done')}</div>`;
+    const detail = open ? `<div class="mpdetail">${lvls.map(l => `<div style="margin-top:10px"><div class="xs" style="font-weight:700;margin-bottom:4px">${T('레벨', 'Level')} ${l.lv} · ${l.n}/${l.of}</div><div class="row wrap" style="gap:6px">${pr[l.lv].filter(i => !i.unknown).map(i => `<span class="tag ${i.done ? '' : 'gray'}">${i.done ? '✓ ' : ''}${esc(T(i.rq.ko, i.rq.en))}${i.done && i.rec ? ` · ${esc(fmtDate(i.rec.date))}` : ''}</span>`).join('')}</div></div>`).join('')}</div>` : '';
+    return `<div class="li" style="display:block;cursor:pointer" data-act="memopen" data-v="${x.id}"><div class="row between" style="gap:8px"><b class="small">${esc(x.name)}${x.officer ? ` <span class="xs muted" style="font-weight:500">${T('운영진', 'Officer')}</span>` : ''}</b><div class="row wrap end" style="gap:4px">${chips}</div></div>${need}${detail}</div>`;
+  }).join('');
+  return `<div class="card"><h2 style="margin-bottom:4px">${T('멤버별 필수 역할', 'Required roles by member')}</h2><p class="xs muted" style="margin:0 0 6px">${T('확정된 모임 기록 기준이에요. 이름을 누르면 레벨별 내역이 펼쳐져요. 멤버가 직접 체크하는 항목은 여기서 세지 않아요.', 'Based on finalized meetings. Tap a name for details. Items members tick themselves are not counted here.')}</p><div class="list">${rows || `<div class="li muted small">${T('멤버가 없어요.', 'No members yet.')}</div>`}</div></div>`;
 }
 
 /* ================= summary ================= */
@@ -1806,6 +1845,8 @@ document.addEventListener('click', async e => {
       case 'nametab': { S.nameTab = el.dataset.l; document.querySelectorAll('#nametabs button').forEach(b => b.classList.toggle('on', b.dataset.l === S.nameTab)); document.querySelectorAll('[data-namefield]').forEach(i => { i.style.display = i.dataset.namefield === S.nameTab ? '' : 'none'; }); const f = document.getElementById('p_name_' + S.nameTab); if (f) f.focus(); break; }
       case 'logyear': S.logYear = Number(el.dataset.y); render(); break;
       case 'reflclub': S.reflClub = c; render(); break;
+      case 'offtab': S.offTab = el.dataset.t; render(); break;
+      case 'memopen': S.memOpen = S.memOpen === el.dataset.v ? null : el.dataset.v; render(); break;
       case 'logtab': S.logTab = el.dataset.t; render(); break;
       case 'dcpclub': S.dcpClub = c; render(); break;
       case 'dcpstep': { const cc = S.dcpClub, py = progYear(); const cur = (((S.clubs[cc] || {}).dcp || {})[py] || {})[el.dataset.f] || 0; const v = Math.max(0, Number(cur) + Number(el.dataset.d)); await Store.update('clubs/' + cc, { dcp: { [py]: { [el.dataset.f]: v } } }); break; }
