@@ -270,12 +270,14 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .edu>.li:first-child{padding-top:4px}
 .dcpwho{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
 /* officer: member cards */
-.mcard{border-radius:16px;background:#F7F8F9;margin-bottom:8px}
-.mcard:last-child{margin-bottom:0}
-.mhead{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;cursor:pointer}
-.mhead .fbtn{width:32px;height:32px;background:#fff}
+.msec{margin:20px 24px 10px;font-size:18px}
+.card.mcard{padding:0;margin-bottom:8px}
+.mhead{display:flex;align-items:center;gap:8px;padding:12px 14px 12px 20px;cursor:pointer}
+.mhead .fbtn{width:32px;height:32px}
+.mcard .mbody{padding:0 20px 20px}
+.mcard .mchip{background:#F2F3F5}
+.mcard .mchip.like{background:#004165}.mcard .mchip.avoid{background:#772432}
 .mcard:not(.open) .mhead .fbtn svg{transform:rotate(180deg)}
-.mbody{padding:4px 16px 16px}
 .mfield{padding-top:14px}
 .mlabel{font-size:12px;font-weight:700;color:#18181B;margin-bottom:8px}
 .mlabel.row{align-items:center}
