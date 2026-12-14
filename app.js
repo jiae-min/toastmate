@@ -1327,12 +1327,30 @@ function dcpView() {
   const c = S.dcpClub, py = progYear(); const x = { l1: 0, l2: 0, l3: 0, l4: 0, newm: 0, t1: 0, t2: 0, base: 0, members: 0, ...(((S.clubs[c] || {}).dcp || {})[py] || {}) };
   const r = dcpCalc(x);
   const LV = { dist: T('Distinguished', 'Distinguished'), select: 'Select Distinguished', president: "President's Distinguished", smedley: 'Smedley Distinguished' };
+  // headline: where the club stands now; nextLine: how far to the next level
+  const ORDER = [['dist', 5], ['select', 7], ['president', 9], ['smedley', 10]];
+  const memNeed = k => k === 'select' ? Math.max(0, Math.min(20 - r.members, 5 - r.growth)) : k === 'president' ? Math.max(0, 20 - r.members) : k === 'smedley' ? Math.max(0, 25 - r.members) : 0;
+  const toGo = ([k, g]) => { const left = Math.max(0, g - r.n), mem = memNeed(k), parts = [];
+    if (left) parts.push(T(`${left}개`, `${left} more goal${left > 1 ? 's' : ''}`));
+    if (mem) parts.push(T(`회원 ${mem}명`, `${mem} more member${mem > 1 ? 's' : ''}`));
+    return parts.join(T(' + ', ' + ')); };
+  let headline, nextLine = '';
+  if (r.level) {
+    headline = T(`당신 클럽은 ${LV[r.level]}를 달성했습니다!`, `Your club is ${LV[r.level]}!`);
+    const nx = ORDER[ORDER.findIndex(o => o[0] === r.level) + 1];
+    if (nx) { const g = toGo(nx); nextLine = g ? T(`${LV[nx[0]]}까지 ${g}`, `${g} to ${LV[nx[0]]}`) : ''; }
+    else nextLine = T('최고 단계에 올랐어요.', 'Top level reached.');
+  } else {
+    const left = Math.max(0, 5 - r.n);
+    headline = left ? T(`${left}개만 더하면 Distinguished Club이 돼요!`, `${left} more goal${left > 1 ? 's' : ''} to become a Distinguished Club!`) : T('목표 5개 달성! 자격 요건만 채우면 Distinguished Club이 돼요.', '5 goals met! Meet the qualifying requirements to become Distinguished.');
+    const g = toGo(ORDER[1]); nextLine = g ? T(`Select Distinguished까지 ${g}`, `${g} to Select Distinguished`) : '';
+  }
   const step = (f, label, max) => `<div class="li"><div class="grow small">${label}</div><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="-1" aria-label="-">−</button><b style="width:34px;text-align:center">${x[f] || 0}</b><button class="ibtn" style="background:#F2F3F5" data-act="dcpstep" data-f="${f}" data-d="1" aria-label="+">+</button>${max ? `<span class="xs muted" style="width:28px">/${max}</span>` : '<span style="width:28px"></span>'}</div>`;
   const tog = (f, label) => `<div class="li"><div class="grow small">${label}</div><button class="check ${x[f] ? 'on' : 'off'}" style="border:${x[f] ? '0' : '2px solid #C8CDCD'};cursor:pointer;background:${x[f] ? '#772432' : 'transparent'}" data-act="dcptog" data-f="${f}" role="checkbox" aria-checked="${!!x[f]}">${x[f] ? IC.ok : ''}</button></div>`;
   return `${offs.length > 1 ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : ''}
-  <div class="card"><div class="row between"><div><h2>Distinguished Club Program</h2><div class="xs muted">${esc(clubName(c))} · ${py} (${T('7월 1일 ~ 6월 30일', 'Jul 1 – Jun 30')})</div></div><b class="blue" style="font-family:Montserrat;font-size:26px">${r.n}<span class="small muted">/10</span></b></div>
+  <div class="card"><div class="row between" style="align-items:flex-start;gap:12px"><div><h2>${headline}</h2><div class="xs muted">${py} (${T('7월 1일 ~ 6월 30일', 'Jul 1 – Jun 30')})</div></div><b class="blue" style="font-family:Montserrat;font-size:26px">${r.n}<span class="small muted">/10</span></b></div>
   <div class="bar" style="margin:12px 0"><i style="width:${r.n * 10}%"></i></div>
-  <div class="row wrap" style="gap:6px">${[['dist', 5], ['select', 7], ['president', 9], ['smedley', 10]].map(([k, g]) => `<span class="tag ${r.level && ['dist', 'select', 'president', 'smedley'].indexOf(r.level) >= ['dist', 'select', 'president', 'smedley'].indexOf(k) ? '' : 'gray'}">${LV[k]} · ${g}</span>`).join('')}</div>
+  ${nextLine ? `<p class="small" style="margin:0;font-weight:700">${nextLine}</p>` : ''}
   <p class="xs ${r.qualifies ? 'blue' : 'red'}" style="margin:10px 0 0">${r.qualifies ? T('자격 요건을 충족했어요.', 'Qualifying requirements met.') : T('자격 요건: 클럽 성공 계획 9월 30일까지 제출 + 6월 30일 기준 회원 20명 또는 순증가 3명', 'To qualify: Club Success Plan by Sep 30 + 20 members or net growth of 3 by Jun 30')}</p></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('목표 10개', '10 goals')}</h2><div class="list">${DCP_GOALS.map((g, i) => `<div class="li"><span class="check ${r.met[i] ? 'on' : 'off'}">${r.met[i] ? IC.ok : ''}</span><span class="small grow">${i + 1}. ${esc(T(g[1], g[2]))}</span></div>`).join('')}</div></div>
   <div class="card"><h2 style="margin-bottom:4px">${T('교육 · 회원', 'Education & membership')}</h2><div class="list">${step('l1', T('레벨 1 수료자', 'Level 1 awards'), 4)}${step('l2', T('레벨 2 수료자', 'Level 2 awards'), 4)}${step('l3', T('레벨 3 수료자', 'Level 3 awards'), 2)}${step('l4', T('레벨 4·패스 완료·DTM', 'Level 4 / Path / DTM'), 2)}${step('newm', T('신규·이중·재가입 회원', 'New, dual, reinstating members'), 8)}</div></div>
