@@ -1392,8 +1392,8 @@ function vOfficer() {
   if (!S.dcpClub || !offs.includes(S.dcpClub)) S.dcpClub = offs[0];
   const c = S.dcpClub, tab = S.offTab === 'members' ? 'members' : 'dcp';
   const tabs = `<div class="seg" style="margin:16px 12px 12px;background:#fff">${[['dcp', 'DCP'], ['members', T('멤버 관리', 'Members')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" style="${tab === k ? 'background:#F2F3F5' : ''}" data-act="offtab" data-t="${k}">${l}</button>`).join('')}</div>`;
-  const sw = offs.length > 1 ? `<div style="padding:0 12px 12px"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>` : '';
-  return tabs + sw + (tab === 'dcp' ? dcpView(true) : memberPathways(c));
+  const sw = `<div style="padding:16px 12px 0"><div class="segs">${offs.map(id => `<button class="${id === c ? 'on' : ''}" data-act="dcpclub" data-c="${id}">${esc(clubName(id))}</button>`).join('')}</div></div>`;
+  return sw + tabs + (tab === 'dcp' ? dcpView(true) : memberPathways(c));
 }
 // Officer notes per member (officers only): goal, current level, liked / disliked roles, memo
 const NOTE_ROLES = [['tm', '진행자', 'Toastmaster'], ['ge', '총평가자', 'General Evaluator'], ['ttm', '주제 질문 진행자', 'Table Topics Master'], ['tts', '주제 질문 발표자', 'Table Topics Speaker'], ['sp', '연설자', 'Speaker'], ['ev', '평가자', 'Evaluator'], ['timer', '시간지기', 'Timer'], ['gram', '어법지기', 'Grammarian'], ['ah', '어지기', 'Ah-Counter']];
