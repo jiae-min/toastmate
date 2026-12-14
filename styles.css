@@ -291,3 +291,5 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .mchip.avoid{background:#772432;color:#fff}
 .mbody textarea.inp{min-height:76px;resize:vertical}
 .mchip.pchip:not(.like):not(.avoid){background:#F2F3F5}
+.tag.pconf{background:#E5EDF2;color:#004165}
+.tag.punsure{background:#F5E9EB;color:#772432}
