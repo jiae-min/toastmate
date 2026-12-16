@@ -59,7 +59,7 @@ div.f{font-size:13px;color:#52525B}
 .chip{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 14px;border-radius:999px;background:#F2F3F5;border:0;font-size:13px;font-weight:700;cursor:pointer}
 .chip.on{background:#004165;color:#fff}
 .chip.warn{background:#F5E9EB;color:#772432}
-.tag{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#E5EDF2;color:#004165;font-size:12px;font-weight:700;white-space:nowrap}
+.tag{display:inline-flex;align-items:center;justify-content:center;line-height:1;height:24px;padding:0 10px;border-radius:999px;background:#E5EDF2;color:#004165;font-size:12px;font-weight:700;white-space:nowrap}
 .tag.red{background:#F5E9EB;color:#772432}
 .tag.gray{background:#F2F3F5;color:#52525B}
 .list>.li{display:flex;align-items:center;gap:10px;min-height:54px;border-bottom:1px solid #E6E9EB;padding:6px 0}
@@ -297,10 +297,12 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .rline{display:contents}
 .rrec{display:none}
 @media(min-width:900px){
- .rmembers{flex-direction:column;flex-wrap:nowrap;gap:6px}
- .rmembers .rline{display:flex;align-items:center;gap:8px;min-width:0}
- .rmembers .rline .rchip{flex:none}
+ /* two columns: name chips | recommended roles (left-aligned in their own column) */
+ .rmembers{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;align-items:center}
+ .rmembers .rline{display:contents}
+ .rmembers .rline .rchip{justify-self:start}
  .rmembers .rrec{display:block;font-size:11px;color:#52525B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
- .rmembers .rsep{height:6px}
+ .rmembers .rsep{grid-column:1/-1;height:4px}
  .rsv{grid-template-columns:minmax(0,1fr) 340px}
 }
+.rchip,.mchip{justify-content:center;line-height:1}
