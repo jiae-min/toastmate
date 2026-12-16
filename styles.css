@@ -306,3 +306,11 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
  .rsv{grid-template-columns:minmax(0,1fr) 340px}
 }
 .rchip,.mchip{justify-content:center;line-height:1}
+/* home: club switch on the right, like the summary years */
+.seg.hclubs{flex:none;max-width:62vw;overflow-x:auto;scrollbar-width:none}
+.seg.hclubs::-webkit-scrollbar{display:none}
+.seg.hclubs button{flex:none;white-space:nowrap;padding:0 14px}
+/* officer card: confident | less sure side by side */
+.mpicks{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* bottom nav: as many equal columns as there are tabs (6 with the Officer tab) */
+.nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
