@@ -654,8 +654,9 @@ function slot(c, m, k) {
 }
 
 /* ================= role composition (radar) ================= */
-function roleMixCard(home) {
-  const rec = myRecords().filter(r => r.date.startsWith(yrKey()));
+// all: records to draw (default mine); bare: just the chart, for the officer member card
+function roleMixCard(home, all, bare) {
+  const rec = (all || myRecords()).filter(r => r.date.startsWith(yrKey()));
   const h1 = {}, h2 = {}; RADAR_TYPES.forEach(t => { h1[t] = 0; h2[t] = 0; });
   for (const r of rec) { const t = r.type === 'tts' ? null : r.type; if (!t) continue; (Number(r.date.slice(5, 7)) <= 6 ? h1 : h2)[t]++; }
   const total = rec.length;
@@ -669,6 +670,7 @@ function roleMixCard(home) {
   g += poly(h1, 'rgba(169,178,177,.25)', '#A9B2B1') + poly(h2, 'rgba(0,65,101,.15)', '#004165');
   const q = {}; RADAR_TYPES.forEach(t => { q[t] = [0, 0, 0, 0]; }); for (const r of rec) if (q[r.type]) q[r.type][Math.floor((Number(r.date.slice(5, 7)) - 1) / 3)]++;
   RADAR_TYPES.forEach((t, i) => { const [x, y] = pt(i, 1); const [lx, ly] = pt(i, 1.2); const tip = `${T(RL[t][0], RL[t][1])}|${T('총', 'Total')} ${q[t].reduce((a, b) => a + b, 0)}|${q[t].map((v, j) => `Q${j + 1} ${v}`).join(' · ')}`; g += `<g class="rtip" data-tip="${esc(tip)}" style="cursor:pointer"><line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="transparent" stroke-width="22"/><circle cx="${lx}" cy="${ly}" r="26" fill="transparent"/></g>`; });
+  if (bare) { const sp = rec.filter(r => r.type === 'sp').length; return `<div class="row xs muted" style="gap:10px;justify-content:flex-end;flex-wrap:wrap"><span>${T(`올해 역할 ${total}회 · 연설 ${sp}회`, `${total} roles · ${sp} speeches this year`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#A9B2B1;display:inline-block"></i>${T('상반기', 'Jan–Jun')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#004165;display:inline-block"></i>${T('하반기', 'Jul–Dec')}</span></div><div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:380px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>`; }
   const done = RADAR_TYPES.map(t => [t, h1[t] + h2[t]]).sort((a, b) => a[1] - b[1]);
   const least = done[0];
   const leg = cls => `<div class="${cls} row xs muted" style="gap:10px;justify-content:flex-end"><span>${T(`총 ${total}회`, `Total: ${total}`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#A9B2B1;display:inline-block"></i>${T('상반기', 'H1')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:3px;background:#004165;display:inline-block"></i>${T('하반기', 'H2')}</span></div>`;
@@ -801,13 +803,15 @@ function rosterPanel(c, mid) {
   const used = new Set(Object.values((m && m.roles) || {}).filter(Boolean).map(e => e.mid ? 'm:' + e.mid : 'g:' + norm(e.name)));
   const ms = Object.entries(S.members[c] || {}).map(([id, x]) => ({ id, name: x.name || '', officer: !!x.officer })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
   const gs = guestsOf(c);
+  // PC: roles each member still needs for their current level, shown beside the name
+  const recFor = id => { const pr = pathwaysProgress(memberRecords(c, id), null); const lv = curLevel(c, id, pr); if (lv > 4) return ''; const ks = [...new Set(pr[lv].filter(i => !i.unknown && !i.done).flatMap(i => i.rq.of || []))].slice(0, 3); return ks.length ? `<span class="rrec" title="${T(`레벨 ${lv}에 필요한 역할`, `Needed for Level ${lv}`)}">${ks.map(k => { const r = NOTE_ROLES.find(z => z[0] === k); return esc(r ? T(r[1], r[2]) : k); }).join(' · ')}</span>` : ''; };
   const tab = S.rtab === 'g' ? 'g' : 'm'; const open = S.rosterOpen !== false;
   const pick = S.pick || {};
   const chip = (kind, key, label, extra) => `<span class="rchip${used.has(kind + ':' + (kind === 'g' ? norm(key) : key)) ? ' used' : ''}${kind === 'm' && abs.has(key) ? ' absent' : ''}${pick.kind === kind && pick.key === key ? ' on' : ''}" data-rkind="${kind}" data-rkey="${esc(key)}" role="button" tabindex="0"${kind === 'm' && abs.has(key) ? ` title="${T('불참', 'Absent')}"` : ''}>${esc(label)}${extra || ''}</span>`;
   return `<aside class="roster ${open ? 'open' : ''}" data-tab="${tab}" data-c="${c}" data-m="${mid}">
     <div class="rhead"><div class="seg rtabs" id="rtabs">${[['m', T('멤버', 'Members'), ms.length], ['g', T('게스트', 'Guests'), gs.length]].map(([v, l, n]) => `<button class="${tab === v ? 'on' : ''}" data-act="rtab" data-v="${v}">${l} <span class="rcount">${n}</span></button>`).join('')}</div><button class="ibtn rfold" data-act="rfold" aria-label="${open ? T('목록 접기', 'Hide list') : T('목록 펼치기', 'Show list')}">${open ? '▾' : '▴'}</button></div>
     <div class="rpages" id="rpages">
-      <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips">${ms.length ? (() => { const mem = ms.filter(x => !x.officer), off = ms.filter(x => x.officer); return mem.map(x => chip('m', x.id, x.name)).join('') + (mem.length && off.length ? '<span class="rsep" aria-hidden="true"></span>' : '') + off.map(x => chip('m', x.id, x.name)).join(''); })() : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
+      <section class="rpage" data-page="m"><h3 class="rtitle">${T('멤버', 'Members')}</h3><div class="rchips rmembers">${ms.length ? (() => { const mem = ms.filter(x => !x.officer), off = ms.filter(x => x.officer); const line = x => `<div class="rline">${chip('m', x.id, x.name)}${recFor(x.id)}</div>`; return mem.map(line).join('') + (mem.length && off.length ? '<span class="rsep" aria-hidden="true"></span>' : '') + off.map(line).join(''); })() : `<span class="xs muted">${T('클럽 설정에서 멤버를 추가해 주세요.', 'Add members in club settings.')}</span>`}</div></section>
       <section class="rpage" data-page="g"><h3 class="rtitle">${T('게스트', 'Guests')}</h3><div class="rchips">${gs.length ? gs.map(n => chip('g', n, n, `<button class="rx" data-act="delguest" data-c="${c}" data-v="${esc(n)}" aria-label="${T('목록에서 빼기', 'Remove from list')}">${IC.x}</button>`)).join('') : `<span class="xs muted">${T('저장된 게스트가 없어요.', 'No saved guests yet.')}</span>`}</div>
         <div class="row radd"><input class="inp" id="rg_new" placeholder="${T('새 게스트 이름', 'New guest name')}" enterkeyhint="done"><button class="btn sm" data-act="addguest" data-c="${c}">${T('추가', 'Add')}</button></div></section>
     </div>
@@ -1423,17 +1427,21 @@ function memberPathways(c) {
     const pr = pathwaysProgress(memberRecords(c, x.id), null); const nt = noteOf(c, x.id); const lv = curLevel(c, x.id, pr);
     const items = lv <= 4 ? pr[lv].filter(i => !i.unknown) : []; const done = items.filter(i => i.done).length;
     const isOpen = !!open[x.id];
+    const recs = memberRecords(c, x.id); const last = recs.length ? recs[recs.length - 1].date : '';
+    const gap = last ? Math.floor((new Date(todayStr()) - new Date(last)) / 864e5) : Infinity;
+    const lastTag = gap > 30 ? `<span class="tag punsure">${last ? T(`마지막 역할 ${Number(last.slice(5, 7))}/${Number(last.slice(8))}`, `Last role ${Number(last.slice(5, 7))}/${Number(last.slice(8))}`) : T('역할 기록 없음', 'No roles yet')}</span>` : '';
     // roles the member picked in their own profile (read-only here)
     const picks = (list, cls) => (list || []).length ? `<div class="row wrap" style="gap:6px">${list.map(k => { const r = NOTE_ROLES.find(z => z[0] === k); return `<span class="tag ${cls}">${esc(r ? T(r[1], r[2]) : k)}</span>`; }).join('')}</div>` : `<p class="xs muted" style="margin:0">${T('아직 고르지 않았어요.', 'Not picked yet.')}</p>`;
     const body = isOpen ? `<div class="mbody">
       <div class="mfield"><div class="mlabel">${T('목표', 'Goal')}</div><input class="inp" data-note="goal" data-c="${c}" data-v="${x.id}" value="${esc(nt.goal || '')}" placeholder="${T('예: 올해 레벨 3 완료', 'e.g. Finish Level 3 this year')}"></div>
       <div class="mfield"><div class="mlabel row between"><span>${T('패스웨이', 'Pathways')}</span><div class="seg mlv">${[1, 2, 3, 4, 5].map(v => `<button class="${v === lv ? 'on' : ''}" data-act="notelevel" data-c="${c}" data-v="${x.id}" data-l="${v}">L${v}</button>`).join('')}</div></div>
         ${lv <= 4 ? `<div class="mreqs">${items.map(i => `<div class="mreq ${i.done ? 'done' : ''}"><span class="check ${i.done ? 'on' : 'off'}">${i.done ? IC.ok : ''}</span><span class="small grow">${esc(T(i.rq.ko, i.rq.en))}</span>${i.done && i.rec ? `<span class="xs muted">${esc(fmtDate(i.rec.date))}</span>` : ''}</div>`).join('')}</div>` : `<p class="xs muted" style="margin:6px 0 0">${T('레벨 5는 필수 역할이 없어요.', 'Level 5 has no required roles.')}</p>`}</div>
+      <div class="mfield"><div class="mlabel">${T('올해 역할 구성', 'Role mix this year')}</div>${roleMixCard(false, recs, true)}</div>
       <div class="mfield"><div class="mlabel">${T('자신 있는 역할', 'Confident roles')}</div>${picks(x.confident, 'pconf')}</div>
       <div class="mfield"><div class="mlabel">${T('자신 없는 역할', 'Less sure roles')}</div>${picks(x.unsure, 'punsure')}</div>
       <div class="mfield"><div class="mlabel">${T('메모', 'Memo')} <span class="xs muted" style="font-weight:400">${T('운영진만 볼 수 있어요', 'Officers only')}</span></div><textarea class="inp" rows="3" data-note="memo" data-c="${c}" data-v="${x.id}" placeholder="${T('운영진끼리 공유할 메모', 'Notes for officers')}">${esc(nt.memo || '')}</textarea></div>
     </div>` : '';
-    return `<div class="card mcard ${isOpen ? 'open' : ''}"><div class="mhead" data-act="memopen" data-v="${x.id}" role="button" aria-expanded="${isOpen}"><b class="small grow">${esc(x.name)}</b><span class="tag gray">L${Math.min(lv, 5)}${lv <= 4 ? ` ${done}/${items.length}` : ''}</span>${nt.level ? '' : Number(x.level) ? `<span class="tag pconf">${T('본인', 'Self')}</span>` : `<span class="tag gray">${T('추정', 'Est.')}</span>`}<span class="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span></div>${body}</div>`;
+    return `<div class="card mcard ${isOpen ? 'open' : ''}"><div class="mhead" data-act="memopen" data-v="${x.id}" role="button" aria-expanded="${isOpen}"><b class="small grow">${esc(x.name)}</b><span class="tag gray">L${Math.min(lv, 5)}${lv <= 4 ? ` ${done}/${items.length}` : ''}</span>${lastTag}${nt.level ? '' : Number(x.level) ? `<span class="tag pconf">${T('본인', 'Self')}</span>` : `<span class="tag gray">${T('추정', 'Est.')}</span>`}<span class="fbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span></div>${body}</div>`;
   };
   const group = (title, list) => `<h2 class="msec">${title} <span class="small muted" style="font-weight:500">${list.length}</span></h2>${list.length ? list.map(card).join('') : `<div class="card"><p class="small muted" style="margin:0">${T('없어요.', 'None.')}</p></div>`}`;
   return `${group(T('멤버', 'Members'), all.filter(x => !x.officer))}${group(T('운영진', 'Officers'), all.filter(x => x.officer))}

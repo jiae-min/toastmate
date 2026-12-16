@@ -293,3 +293,14 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 .mchip.pchip:not(.like):not(.avoid){background:#F2F3F5}
 .tag.pconf{background:#E5EDF2;color:#004165}
 .tag.punsure{background:#F5E9EB;color:#772432}
+/* roster: one member per line on PC with the roles they still need */
+.rline{display:contents}
+.rrec{display:none}
+@media(min-width:900px){
+ .rmembers{flex-direction:column;flex-wrap:nowrap;gap:6px}
+ .rmembers .rline{display:flex;align-items:center;gap:8px;min-width:0}
+ .rmembers .rline .rchip{flex:none}
+ .rmembers .rrec{display:block;font-size:11px;color:#52525B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .rmembers .rsep{height:6px}
+ .rsv{grid-template-columns:minmax(0,1fr) 340px}
+}
