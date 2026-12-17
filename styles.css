@@ -432,7 +432,7 @@ b,strong{font-weight:600}
 .slot .sr{font-weight:400}
 .slot b{font-weight:600}
 .hdate{font-weight:600}
-.hdate .wd{font-size:calc(1em - 5px);font-weight:600}
+.hdate .wd{font-size:calc(1em - 11px);font-weight:600}
 :lang(ko) .hdate,.hdate{font-family:'Montserrat','TMKoAll','Pretendard Variable',sans-serif}
 .tipq{grid-template-columns:auto auto auto auto;gap:2px 8px;justify-content:start}
 .tipq span:nth-child(4n+2){margin-right:8px}
