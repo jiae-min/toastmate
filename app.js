@@ -119,11 +119,41 @@ function demoSeed() {
   });
   return db;
 }
+/* ================= shared example link (/example/): live snapshot of the real clubs, edits stay in this browser tab ================= */
+const EXAMPLE_ON = !!window.TM_EXAMPLE;
+const EX_UID = '4ba309c9-4c86-4d7a-94c5-a6db7e34bd8a';
+function exampleRefl(db) {
+  const mids = Object.entries(db).filter(([k, v]) => k.includes('/members/') && v.uid === EX_UID).map(([k]) => [k.split('/')[1], k.split('/')[3]]);
+  const notes = ['오프닝을 미리 외워 가니 첫 30초가 편했다.', '전환 멘트를 준비 못 해서 흐름이 끊겼다. 다음엔 카드에 써 가자.', '시간 신호를 보면서도 마무리를 잘 지었다.', '평가할 때 구체적인 장면을 짚어 주니 반응이 좋았다.', '긴장해서 말이 빨라졌다. 숨 고르는 연습이 필요하다.', '청중 눈을 더 오래 보려고 했고, 어느 정도 됐다.', '', '질문을 받았을 때 바로 답하지 않고 3초 생각하니 훨씬 정리됐다.'];
+  const out = {}; let i = 0;
+  const list = [];
+  for (const [c, mid] of mids) for (const [k, m] of Object.entries(db)) {
+    if (!k.startsWith(`clubs/${c}/meetings/`) || !m || !m.date || m.date >= todayStr()) continue;
+    const roles = Object.keys(m.roles || {}).filter(r => m.roles[r] && m.roles[r].mid === mid);
+    if (Array.isArray(m.tts) && m.tts.some(e => e && e.mid === mid)) roles.push('tts');
+    if (roles.length) list.push({ c, id: k.split('/')[3], m, roles });
+  }
+  list.sort((a, b) => a.m.date.localeCompare(b.m.date));
+  list.forEach(({ c, id, m, roles }, n) => {
+    if (n % 4 === 3) return; // not every meeting gets a reflection
+    const p = list.length > 1 ? n / (list.length - 1) : 1, j = n % 3 === 1 ? 1 : 0;
+    const cl = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+    out[`data/users/${EX_UID}/${c}_${id}`] = { answers: { nerve: cl(Math.round(2 - p * 2) + j, 0, 2), conf: cl(Math.round(p * 3) - j, 0, 3), time: cl(Math.round(2 - p * 2.2) + j, 0, 3), words: cl(Math.round(2 - p * 2) + (n % 2), 0, 2), next: [n % 4], rating: cl(Math.round(3 + p * 2) - j, 2, 5), note: notes[i++ % notes.length] }, savedAt: parseD(m.date).getTime() + 864e5, date: m.date, club: c, meeting: id, roles };
+  });
+  out[`data/users/${EX_UID}/out1`] = { answers: { nerve: 1, conf: 2, time: 1, words: 1, next: [2], rating: 4, note: '회사 발표에서 모임에서 연습한 오프닝을 써 봤다.' }, savedAt: Date.now() - 20 * 864e5, date: '2026-11-27', club: '', roleText: '회사 발표' };
+  return out;
+}
 const Store = {
   db: null, local: null, listeners: [], supa: null,
   async init() {
     const cfg = window.TOASTMATE_CONFIG || {};
     // Example data: anyone in local mode; with Supabase only for accounts listed in config.js ownerIds
+    if (EXAMPLE_ON) {
+      S.mode = 'local'; S.demo = true; S.example = true; S.uid = EX_UID; S.isOwner = false;
+      let db = {};
+      try { const r = await fetch(cfg.supabaseUrl + '/rest/v1/rpc/tm_example_snapshot', { method: 'POST', headers: { apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey, 'Content-Type': 'application/json' }, body: '{}' }); if (r.ok) db = await r.json() || {}; } catch (e) {}
+      this.local = { ...db, ...exampleRefl(db) }; return;
+    }
     if (DEMO_ON && !(cfg.supabaseUrl && cfg.supabaseAnonKey)) { S.mode = 'local'; S.demo = true; this.local = demoSeed(); S.uid = 'demo-me'; S.isOwner = true; return; }
     if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
       try {
@@ -404,6 +434,7 @@ function routeOf() {
   return null;
 }
 function syncUrl() {
+  if (S.example) return;
   if (S.needLogin || S.loading || S.route) return;
   const r = routeOf(); if (r === null) return;
   const want = BASE + r; if (location.pathname === want && !location.hash && !location.search) return;
@@ -411,6 +442,7 @@ function syncUrl() {
   S._routeReplace = false;
 }
 function parseRoute() {
+  if (EXAMPLE_ON) return { view: 'home' };
   let p = location.pathname; if (p.startsWith(BASE)) p = p.slice(BASE.length);
   p = p.replace(/(^|\/)index\.html$/, '').replace(/^\/+|\/+$/g, '');
   const [a, b, c] = p.split('/').map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
@@ -494,7 +526,7 @@ function page() {
   const navOn = v => (S.view === v || (v === 'log' && S.view === 'reflect' && S.backTo === 'log') || (v === 'meetings' && (['reserve', 'paste', 'flow', 'export'].includes(S.view) || (S.view === 'reflect' && S.backTo !== 'log'))) || (v === 'settings' && ['clubset', 'clubjoin', 'clubnew', 'admins'].includes(S.view)));
   const side = `<aside class="side"><div class="row" style="padding:0 8px 20px">${logoSvg(40)}<h2 class="blue">ToastMate</h2></div>${tabs.filter(([v]) => v !== 'settings').map(([v, l]) => `<a data-act="go" data-v="${v}" class="${navOn(v) ? 'on' : ''}">${IC[v]}${l}</a>`).join('')}<div style="flex:1"></div><a class="me ${S.view === 'profile' ? 'on' : ''}" data-act="go" data-v="profile" aria-label="${T('내 정보 수정', 'Edit my profile')}"><span class="av">${esc(Array.from(S.me.name || '?')[0].toUpperCase())}</span><span class="grow" style="min-width:0"><b class="small ell" style="display:block">${esc(S.me.name)}</b><span class="xs muted">${adminRole(S.uid) === 'owner' ? T('서버 관리자', 'Server admin') : adminRole(S.uid) === 'admin' ? T('관리자', 'Admin') : T('내 정보 수정', 'Edit profile')}</span></span></a>${(tabs.find(([v]) => v === 'settings') || []).length ? `<a data-act="go" data-v="settings" class="${navOn('settings') ? 'on' : ''}">${IC.settings}${T('설정', 'Settings')}</a>` : ''}${S.mode === 'supa' ? `<a class="sideout" data-act="logout" role="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>${T('로그아웃', 'Sign out')}</a>` : ''}</aside>`;
   const nav = `<nav class="nav">${tabs.map(([v, l]) => `<a data-act="go" data-v="${v}" class="${navOn(v) ? 'on' : ''}"><i>${IC[v]}</i>${l}</a>`).join('')}</nav>`;
-  return `<div class="shell">${side}<div class="main">${S.demo ? `<div class="demobar"><span class="small">${T('예시 화면 · 저장되지 않아요', 'Example data · nothing is saved')}</span><button class="btn sm" data-act="demo" data-v="0">${T('끄기', 'Turn off')}</button></div>` : ''}${S.offline ? `<div class="card warnbox" style="padding:12px 16px"><span class="small red">${T('데이터에 연결하지 못했어요. 화면이 최신이 아닐 수 있어요.', 'Cannot reach the data. This view may be out of date.')}</span></div>` : ''}${body}</div></div>${nav}${S.sheet ? `<div class="overlay" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div>${S.sheet()}</div></div>` : ''}${S.toastMsg ? `<div class="toast">${esc(S.toastMsg)}</div>` : ''}`;
+  return `<div class="shell">${side}<div class="main">${S.example ? `<div class="demobar"><span class="small">${T('공유용 예시 화면 · 눌러 봐도 저장되지 않아요', 'Shared preview · nothing you change is saved')}</span></div>` : S.demo ? `<div class="demobar"><span class="small">${T('예시 화면 · 저장되지 않아요', 'Example data · nothing is saved')}</span><button class="btn sm" data-act="demo" data-v="0">${T('끄기', 'Turn off')}</button></div>` : ''}${S.offline ? `<div class="card warnbox" style="padding:12px 16px"><span class="small red">${T('데이터에 연결하지 못했어요. 화면이 최신이 아닐 수 있어요.', 'Cannot reach the data. This view may be out of date.')}</span></div>` : ''}${body}</div></div>${nav}${S.sheet ? `<div class="overlay" data-act="closesheet"><div class="sheet" data-stop="1"><div class="grab"></div>${S.sheet()}</div></div>` : ''}${S.toastMsg ? `<div class="toast">${esc(S.toastMsg)}</div>` : ''}`;
 }
 const topbar = (title, sub, back = true, right = '') => `<div class="top">${back ? `<button class="back" data-act="back" aria-label="${T('뒤로', 'Back')}">${IC.back}</button>` : ''}<div class="grow"><h1 style="font-size:var(--f20)">${esc(title)}</h1>${sub ? `<div class="xs muted ell">${esc(sub)}</div>` : ''}</div>${right}</div>`;
 function clubSwitcher() {
