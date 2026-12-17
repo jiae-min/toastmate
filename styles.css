@@ -329,19 +329,32 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 .homegrid{display:flex;flex-direction:column}
 .hhead{padding:8px 16px 16px}
 .hlink{flex:none;border:0;background:none;padding:4px 0;font:inherit;font-size:14px;font-weight:700;color:#0C0C0C;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
-.hnext>.seg.hclubs{margin:0 0 12px auto;width:max-content}
+.hnext>.seg.hclubs{margin:0 0 16px;width:max-content;max-width:100%}
 .hnextgrid{display:grid;grid-template-columns:1fr;gap:16px}
 .hinfo{display:flex;flex-direction:column;gap:4px}
 .hinfo h1{white-space:nowrap}
-.hrolebox{background:#F8F6F7;border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:4px}
-.hright{display:none}
+.hrolebox{background:#F8F6F7;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;min-height:48px;box-sizing:border-box}
+.hnext .btn{border-radius:12px}
+.hcal{display:none}
+.hname{color:#5E5E5E;font-weight:600}
 @media(min-width:900px){
  .main:has(.homegrid){max-width:1120px}
  .homegrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
  .hhead,.hfull{grid-column:1/-1}
- .hright{display:block}
+ .hcal{display:block}
  .hright .card{margin-left:0}
  .hleft .card{margin-right:12px}
- .hnextgrid{grid-template-columns:1fr 1fr;align-items:start}
+ .hnextgrid{grid-template-columns:1fr 1fr;align-items:stretch}
+ /* bigger meeting info on PC; top lines up with the role box, bottom with the button */
+ .hinfo{justify-content:space-between;gap:0}
+ .hinfo>.xs{font-size:15px}
+ .hinfo h1{font-size:36px;line-height:1.15}
+ .hinfo .small{font-size:18px;color:#0C0C0C}
+ .hinfo .hwhen{display:flex;flex-direction:column;gap:2px}
  .hright .cal .d{min-height:56px}
 }
+
+/* open roles slots: smaller corners */
+.slot{border-radius:8px}
+@media(max-width:899px){.hhead h1.ell{white-space:normal;overflow:visible;text-overflow:clip}}
+@media(min-width:900px){.hinfo>div>.xs{font-size:16px}}
