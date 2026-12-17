@@ -698,7 +698,7 @@ function roleMixCard(home, all, bare) {
   ${home ? leg('mixleg narrow') : ''}
   <div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:420px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>
   ${total ? '' : `<p class="xs muted" style="text-align:center;margin:0">${T('모임이 확정되면 맡은 역할이 여기에 쌓여요.', 'Roles appear here once meetings are finalized.')}</p>`}
-  ${home && least ? `<div class="infobox" style="margin-top:12px;flex-direction:row;align-items:center;gap:12px"><div class="grow"><b class="blue small">${T(`${typeName(least[0])}는 올해 ${least[1]}회예요`, `${typeName(least[0])}: ${least[1]} this year`)}</b><div class="xs muted" style="margin-top:2px">${T('다음 모임에서 맡아보면 역할 구성이 더 고르게 돼요.', 'Try it next time to balance your roles.')}</div></div><button class="btn red sm" style="flex:none" data-act="go" data-v="meetings">${T('예약하러 가기', 'Book a role')}</button></div>` : ''}</div>`;
+  ${home && least ? `<div class="infobox" style="margin-top:12px;flex-direction:row;align-items:center;gap:12px"><div class="grow"><b class="blue small">${(Mo <= 6 ? T(`${typeName(least[0])}는 최근 1년 동안 ${least[1]}회예요`, `${typeName(least[0])}: ${least[1]} in the past year`) : T(`${typeName(least[0])}는 올해 ${least[1]}회예요`, `${typeName(least[0])}: ${least[1]} this year`))}</b><div class="xs muted" style="margin-top:2px">${T('다음 모임에서 맡아보면 역할 구성이 더 고르게 돼요.', 'Try it next time to balance your roles.')}</div></div><button class="btn red sm" style="flex:none" data-act="go" data-v="meetings">${T('예약하러 가기', 'Book a role')}</button></div>` : ''}</div>`;
 }
 
 /* ================= meetings (calendar) ================= */
