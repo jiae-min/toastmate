@@ -499,3 +499,7 @@ b,strong{font-weight:600}
 .about p{margin:0 0 8px;font-size:var(--f13);line-height:1.8;color:#5E5E5E}
 .about p:last-child{margin:0}
 .lchks{margin-bottom:16px}
+.lchk{padding:0 16px 0 12px}
+.lchk .flag{font-size:18px;line-height:1}
+.pgroup{margin-bottom:40px}
+.pgroup > .f:last-child,.pgroup .f:last-child{margin-bottom:0}
