@@ -473,3 +473,17 @@ b,strong{font-weight:600}
 .orttl{font-family:'Montserrat','TMKo','Pretendard Variable',sans-serif!important}
 .hrolebox b{color:#0C0C0C}
 .hrolebox b.blue{color:#0B3954}
+.offbar2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 12px 12px}
+.offtabs{background:transparent;padding:0;flex:none}
+.offtabs button{flex:none}
+.segs button.on,.offtabs button.on{box-shadow:none}
+.dd{position:relative;min-width:0;flex:0 1 auto}
+.ddbox{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;min-width:180px;max-width:100%;box-sizing:border-box;padding:0 16px;border:0;border-radius:12px;background:#fff;color:#0C0C0C;font:inherit;font-size:var(--f15);font-weight:600;cursor:pointer;text-align:left}
+.ddbox svg{flex:none;color:#0B3954}
+.ddbox.static{cursor:default}
+.ddbox .ell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddlist{position:absolute;right:0;top:calc(100% + 8px);min-width:100%;width:max-content;max-width:calc(100vw - 24px);border:1px solid #EBEBEB;box-sizing:border-box;background:#fff;border-radius:12px;padding:8px 0;z-index:31;display:flex;flex-direction:column}
+.ddlist button{border:0;background:none;text-align:left;padding:12px 16px;min-height:44px;font:inherit;font-size:var(--f15);color:#0C0C0C;white-space:nowrap;cursor:pointer}
+.ddlist button:hover{background:#F8F6F7}
+.ddlist button.on{color:#0B3954;font-weight:600}
+.ddveil{position:fixed;inset:0;z-index:30}
