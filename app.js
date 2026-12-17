@@ -467,7 +467,7 @@ const IC = {
   ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg>',
 };
 function logoSvg(size) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#003049"/><g transform="translate(0 4)"><polygon points="16,56 60,90 104,56 104,65 60,99 16,65" fill="#D6D6D6" stroke="#D6D6D6" stroke-width="8" stroke-linejoin="round"/><polygon points="60,22 104,56 60,90 16,56" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M34 68 Q34 60 45 61 Q52 57 60 60 Q68 57 75 61 Q86 60 86 68 Q86 76 75 75 Q68 79 60 76 Q52 79 45 75 Q34 76 34 68 Z" fill="#F2DF74" opacity=".5"/><rect x="42" y="34" width="36" height="12" rx="5" fill="#F8EDB0"/><rect x="42" y="40" width="36" height="30" rx="6" fill="#F2DF74"/><circle cx="53" cy="52" r="2.6" fill="#003049"/><circle cx="67" cy="52" r="2.6" fill="#003049"/><path d="M53.5 58.5 Q60 64 66.5 58.5" stroke="#003049" stroke-width="2.8" fill="none" stroke-linecap="round"/></g></svg>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#0B3954"/><g transform="translate(0 4)"><polygon points="16,56 60,90 104,56 104,65 60,99 16,65" fill="#D6D6D6" stroke="#D6D6D6" stroke-width="8" stroke-linejoin="round"/><polygon points="60,22 104,56 60,90 16,56" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="M34 68 Q34 60 45 61 Q52 57 60 60 Q68 57 75 61 Q86 60 86 68 Q86 76 75 75 Q68 79 60 76 Q52 79 45 75 Q34 76 34 68 Z" fill="#F2DF74" opacity=".5"/><rect x="42" y="34" width="36" height="12" rx="5" fill="#F8EDB0"/><rect x="42" y="40" width="36" height="30" rx="6" fill="#F2DF74"/><circle cx="53" cy="52" r="2.6" fill="#0B3954"/><circle cx="67" cy="52" r="2.6" fill="#0B3954"/><path d="M53.5 58.5 Q60 64 66.5 58.5" stroke="#0B3954" stroke-width="2.8" fill="none" stroke-linecap="round"/></g></svg>`;
 }
 
 /* ================= page shell ================= */
@@ -632,7 +632,7 @@ function homeNext(c, m, off) {
     const keys = roleKeysOf(m); const open = keys.filter(k => !(m.roles && m.roles[k])).length;
     next = `<div class="card hnext"><div class="hnhead"><div class="hnlabel">${T('다음 모임', 'Next meeting')}</div><!--SW--></div><div class="hnextgrid"><div class="hinfo"><div class="hwhen"><h1 class="blue hdate">${dateBig(m.date)}</h1><div class="small muted">${esc(fmtRange(m.start, m.end))}${m.status === 'final' ? ` <span class="tag gray">${T('확정됨', 'Finalized')}</span>` : ''}</div></div></div>
     <div class="hmine"><div class="hrolebox"><span class="small muted">${T('내가 맡은 역할', 'My role')}</span><b class="${mine.length ? 'red' : ''}">${mine.length ? esc(mine.map(k => roleName(k, m)).join(', ')) : T('아직 없어요', 'None yet')}</b>${wodWarn ? `<span class="tag red" style="margin-top:4px">${T('오늘의 단어 미정', 'WOD not set')}</span>` : ''}</div>${homeCta(c, m, mine, open)}</div></div></div>
-    <div class="card"><div class="row between wrap" style="margin-bottom:12px"><h2 class="blue">${T('빈 역할', 'Open roles')}</h2><div class="row end" style="gap:8px">${off ? `<button class="ibtn tool" data-act="copytext" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트 반출', 'Copy text')}" title="${T('텍스트 반출', 'Copy text')}">${IC.copy}</button><button class="ibtn tool" data-act="openpaste" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트로 입력', 'Paste text')}" title="${T('텍스트로 입력', 'Paste text')}">${IC.paste}</button><button class="ibtn tool red bigico" data-act="openreserve" data-c="${c}" data-m="${m.id}" aria-label="${T('역할 예약하기', 'Book roles')}" title="${T('역할 예약하기', 'Book roles')}">${IC.pen}</button>` : ''}<button class="ibtn tool red" data-act="openexport" data-c="${c}" data-m="${m.id}" aria-label="${T('아젠다 보기', 'Agenda')}" title="${T('아젠다 보기', 'Agenda')}">${IC.agenda}</button></div></div>
+    <div class="card"><div class="row between wrap" style="margin-bottom:12px"><h2 class="blue orttl">${T('빈 역할', 'Open roles')}</h2><div class="row end" style="gap:8px">${off ? `<button class="ibtn tool" data-act="copytext" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트 반출', 'Copy text')}" title="${T('텍스트 반출', 'Copy text')}">${IC.copy}</button><button class="ibtn tool" data-act="openpaste" data-c="${c}" data-m="${m.id}" aria-label="${T('텍스트로 입력', 'Paste text')}" title="${T('텍스트로 입력', 'Paste text')}">${IC.paste}</button><button class="ibtn tool red bigico" data-act="openreserve" data-c="${c}" data-m="${m.id}" aria-label="${T('역할 예약하기', 'Book roles')}" title="${T('역할 예약하기', 'Book roles')}">${IC.pen}</button>` : ''}<button class="ibtn tool red" data-act="openexport" data-c="${c}" data-m="${m.id}" aria-label="${T('아젠다 보기', 'Agenda')}" title="${T('아젠다 보기', 'Agenda')}">${IC.agenda}</button></div></div>
     <div class="slots">${[['tm', 'ge', ...leaderKeys(m)], ['sp1', 'sp2', 'sp3'], ['ev1', 'ev2', 'ev3'], ['timer', 'gram', 'ah']].map((r, i, a) => `<div class="grid3" style="${i < a.length - 1 ? 'margin-bottom:8px' : ''}">${r.map(k => slot(c, m, k)).join('')}</div>`).join('')}</div>
     <div class="row wrap between xs muted" style="gap:8px 12px;margin-top:10px"><span style="font-weight:600">${T('눌러서 예약·취소', 'Tap to book & cancel')}</span><span class="row wrap" style="gap:8px 12px"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px #EBEBEB;display:inline-block"></i>${T('빈 역할', 'Open')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#F8F6F7;display:inline-block"></i>${T('예약됨', 'Booked')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${T('내 역할', 'Mine')}</span></span></div></div>`;
   }
@@ -707,7 +707,7 @@ function homeCalendar() { S._calOnly = true; try { return vMeetings(); } finally
 function vMeetings() {
   const now = new Date(); if (!S.calMonth) S.calMonth = [now.getFullYear(), now.getMonth()];
   const [y, mo] = S.calMonth; const first = new Date(y, mo, 1); const start = new Date(y, mo, 1 - first.getDay());
-  const ids = myClubIds(); const colors = [['#003049', '#fff'], ['#CFE3F3', '#003049'], ['#F2DF74', '#0C0C0C'], ['#FBF6D9', '#5C4B00'], ['#F4E6E6', '#8D0801']];
+  const ids = myClubIds(); const colors = [['#0B3954', '#fff'], ['#BFD7EA', '#0B3954'], ['#F2DF74', '#0C0C0C'], ['#FBF6D9', '#5C4B00'], ['#F4E6E6', '#8D0801']];
   const byDate = {}; for (const m of allMyMeetings()) (byDate[m.date] = byDate[m.date] || []).push(m);
   const evByDate = {}; for (const e of Object.values(S.events)) (evByDate[e.date] = evByDate[e.date] || []).push(e);
   let cells = '';
@@ -1225,7 +1225,7 @@ function drawAgenda(canvas, c, m) {
   const A = agendaModel(c, m, S.view === 'export' && S.draft.flow ? S.draft.flow : null);
   const ctx = canvas.getContext('2d'); const W = 1240, H = 1754;
   const FAM = "'Noto Sans KR', 'Pretendard', sans-serif", FH = "Montserrat, 'Noto Sans KR', sans-serif";
-  const BLUE = '#003049', INK = '#1F2328', SUB = '#3A3F44', LINE = '#B9C0C4';
+  const BLUE = '#0B3954', INK = '#1F2328', SUB = '#3A3F44', LINE = '#B9C0C4';
   const Y0 = 380, LX = 52, LW = 226, SEP = 300, RX = 322, TX = 404, RR = W - 52;
   const fit = (txt, maxW) => { let t = String(txt); while (t && ctx.measureText(t).width > maxW) t = t.slice(0, -1); return t; };
   const lines = (txt, maxW) => { const out = []; let cur = ''; for (const w of String(txt).split(/(\s+)/)) { const parts = ctx.measureText(w).width > maxW ? w.split('') : [w]; for (const p of parts) { const tt = cur + p; if (ctx.measureText(tt).width > maxW && cur.trim()) { out.push(cur.trim()); cur = p.trimStart(); } else cur = tt; } } if (cur.trim()) out.push(cur.trim()); return out; };
@@ -1478,7 +1478,7 @@ function memberPathways(c) {
 /* ================= summary ================= */
 const GROWTH = [
   { id: 'conf', ko: '자신감', en: 'Confidence', color: '#8D0801' },
-  { id: 'nerve', ko: '침착함', en: 'Composure', color: '#003049' },
+  { id: 'nerve', ko: '침착함', en: 'Composure', color: '#0B3954' },
   { id: 'time', ko: '시간 관리', en: 'Timing', color: '#E3C93F' },
   { id: 'words', ko: '어휘력', en: 'Vocabulary', color: '#A9B2B1' },
 ];
@@ -1500,7 +1500,7 @@ function growthCompare(refl, key, head, seg) {
   const yNow = new Date().getFullYear(), yPrev = yNow - 1; const single = key !== 'all'; const meas = single ? GROWTH.filter(g => g.id === key) : GROWTH;
   const f1 = x => (Math.round(x * 10) / 10).toFixed(1);
   const scoreOf = r => { const vs = meas.map(g => { const v = qScore(r.answers, g.id); return v == null ? null : single ? v : (v - 1) / (QMAX[g.id] - 1) * 100; }).filter(v => v != null); return vs.length ? vs.reduce((x, y) => x + y, 0) / vs.length : null; };
-  const nowCol = single ? meas[0].color : '#003049'; const prevCol = '#A9B2B1';
+  const nowCol = single ? meas[0].color : '#0B3954'; const prevCol = '#A9B2B1';
   const ser = [[yPrev, prevCol, true], [yNow, nowCol, false]].map(([y, col, dash]) => { const by = {}; for (const r of refl) { if (!(r.date || '').startsWith(String(y))) continue; const v = scoreOf(r); if (v == null) continue; const mo = Number(r.date.slice(5, 7)) - 1; (by[mo] = by[mo] || []).push(v); } return { y, col, dash, by }; });
   if (!ser.some(x => Object.keys(x.by).length)) return `<div class="card">${head}${seg}<div class="empty-state">${T('복기가 쌓이면 작년과 올해를 비교해 보여 줘요.', 'Reflections show a last-year vs this-year comparison here.')}</div></div>`;
   const YMAX = single ? QMAX[key] : 100, lo = single ? 1 : 0;
@@ -1578,7 +1578,7 @@ const appLogoImg = (() => { const im = new Image(); im.src = 'data:image/svg+xml
 function drawWrapped(cv) {
   const yr = yrKey(); const st = summaryStats(yr); const ctx = cv.getContext('2d'); const W = 1080, H = 1350;
   const FAM = "'Noto Sans KR', 'Pretendard', sans-serif", MON = "Montserrat, 'Noto Sans KR', sans-serif";
-  ctx.fillStyle = '#003049'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0B3954'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.beginPath(); ctx.arc(W - 60, 160, 300, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(90, H - 120, 220, 0, Math.PI * 2); ctx.fill();
   if (appLogoImg.complete && appLogoImg.naturalWidth) ctx.drawImage(appLogoImg, 80, 84, 88, 88);
   ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#F2DF74'; ctx.font = `700 30px ${MON}`; ctx.fillText(`TOASTMATE ${S.year === 'all' ? 'TOTAL' : yr}`, 190, 122);
@@ -1590,7 +1590,7 @@ function drawWrapped(cv) {
   tiles.forEach(([lab, val, unit], i) => {
     const x = 80 + (i % 2) * 470, y = 440 + Math.floor(i / 2) * 250; ctx.fillStyle = '#fff'; rrect(ctx, x, y, 450, 226, 36); ctx.fill();
     ctx.fillStyle = '#5E5E5E'; ctx.font = `500 28px ${FAM}`; ctx.fillText(lab, x + 40, y + 66);
-    ctx.fillStyle = '#003049'; ctx.font = `700 96px ${MON}`; ctx.fillText(val, x + 40, y + 180); const vw = ctx.measureText(val).width;
+    ctx.fillStyle = '#0B3954'; ctx.font = `700 96px ${MON}`; ctx.fillText(val, x + 40, y + 180); const vw = ctx.measureText(val).width;
     ctx.fillStyle = '#5E5E5E'; ctx.font = `500 32px ${FAM}`; ctx.fillText(unit, x + 52 + vw, y + 180);
   });
   ctx.fillStyle = '#8D0801'; rrect(ctx, 80, 960, 920, 150, 36); ctx.fill();
@@ -1618,7 +1618,7 @@ function vSummary() {
   const won = Math.round(meetMin / 60 * 30000);
     const refl = Object.entries(S.refl).filter(([, v]) => v && v.date && v.date.startsWith(yr)).map(([, v]) => v);
   const dist = (q) => { const counts = q.opts.map(() => 0); for (const r of refl) { const a = r.answers && r.answers[q.id]; if (typeof a === 'number' && counts[a] !== undefined) counts[a]++; } return counts; };
-  const gauge = (v, max, label, sub, col = '#003049') => { const p = Math.max(0, Math.min(1, max ? v / max : 0)); const a = Math.PI * p; const x = 60 - 44 * Math.cos(a), y = 58 - 44 * Math.sin(a); return `<div style="text-align:center"><div class="small" style="font-weight:600">${label}</div><svg viewBox="0 0 120 66" width="120"><path d="M16 58 A44 44 0 0 1 104 58" fill="none" stroke="#EBEBEB" stroke-width="12" stroke-linecap="round"/>${p > 0 ? `<path d="M16 58 A44 44 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/>` : ''}</svg><div style="margin-top:-26px"><b style="font-family:Montserrat;font-size:var(--f22);color:${col}">${v}</b><span class="xs muted"> / ${max}</span></div><div class="xs muted">${sub}</div></div>`; };
+  const gauge = (v, max, label, sub, col = '#0B3954') => { const p = Math.max(0, Math.min(1, max ? v / max : 0)); const a = Math.PI * p; const x = 60 - 44 * Math.cos(a), y = 58 - 44 * Math.sin(a); return `<div style="text-align:center"><div class="small" style="font-weight:600">${label}</div><svg viewBox="0 0 120 66" width="120"><path d="M16 58 A44 44 0 0 1 104 58" fill="none" stroke="#EBEBEB" stroke-width="12" stroke-linecap="round"/>${p > 0 ? `<path d="M16 58 A44 44 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/>` : ''}</svg><div style="margin-top:-26px"><b style="font-family:Montserrat;font-size:var(--f22);color:${col}">${v}</b><span class="xs muted"> / ${max}</span></div><div class="xs muted">${sub}</div></div>`; };
   return `${topbar('', '', false, `<div class="seg" style="width:220px;max-width:62vw;flex:none">${[new Date().getFullYear() - 1, new Date().getFullYear(), 'all'].map(y => `<button class="${S.year === y ? 'on' : ''}" data-act="year" data-y="${y}">${y === 'all' ? T('전체', 'Total') : y}</button>`).join('')}</div>`)}
   ${!rec.length && !S.demo && isAppOwner() ? `<div class="card" style="background:#FBF6D9"><div class="row between" style="gap:12px"><span class="small">${T('아직 확정된 모임 기록이 없어요. 예시 데이터로 결산 화면을 미리 볼 수 있어요.', 'No finalized meetings yet. Preview this page with example data.')}</span><button class="btn sm" style="flex:none" data-act="demo" data-v="1">${T('예시 보기', 'Show example')}</button></div></div>` : ''}
   <div class="card"><div class="row" style="gap:12px">${logoSvg(48)}<div class="grow"><h2>${esc(S.me.name)}${S.me.realName ? ` <span class="small muted" style="font-weight:400">${esc(S.me.realName)}</span>` : ''}</h2><div class="xs muted">${esc([S.me.path, S.me.path ? T('레벨', 'Level') + ' ' + (S.me.level || 1) : ''].filter(Boolean).join(' · '))}</div></div><button class="ibtn tool" style="flex:none" data-act="wrapped" aria-label="${T('연말 결산 공유', 'Share year in review')}">${IC.share}</button></div></div>
