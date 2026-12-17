@@ -619,7 +619,7 @@ function vHome() {
   else if (m && m.status !== 'final' && !myRolesIn(c, m).length) cta = { t: T('다음 모임 역할을 골라 보세요!', 'Pick a role for the next meeting!'), act: 'openreserve', m: m.id };
   else if (m && myRolesIn(c, m).length) cta = { t: T(`${roleName(myRolesIn(c, m)[0], m)} 준비는 잘 되고 있나요?`, `How’s your ${roleName(myRolesIn(c, m)[0], m)} prep going?`), act: 'openreserve', m: m.id };
   const go = cta ? { openreflect: T('회고하러 가기', 'Reflect now'), openreserve: myRolesIn(c, m || {}).length ? T('준비하러 가기', 'Get ready') : T('역할 고르러 가기', 'Pick a role') }[cta.act] : '';
-  const head = `<div class="hhead"><div class="row between" style="gap:16px;align-items:baseline"><h1 class="ell" style="font-size:20px;min-width:0"><span class="hname">${T(`${esc(S.me.name)}님,`, `${esc(S.me.name)},`)}</span> ${cta ? cta.t : T('오늘도 한 걸음 더!', 'one step further today!')}</h1>${cta ? `<button class="hlink" data-act="${cta.act}" data-c="${c}" data-m="${cta.m}">${go}</button>` : ''}</div></div>`;
+  const head = `<div class="hhead"><div class="row between" style="gap:16px;align-items:baseline"><h1 class="ell" style="font-size:20px;min-width:0"><span class="hname">${T(`안녕하세요, ${esc(S.me.name)}님 👋`, `Hello, ${esc(S.me.name)} 👋`)}</span> <span class="hment">${cta ? cta.t : T('오늘도 한 걸음 더!', 'One step further today!')}</span></h1>${cta ? `<button class="hlink" data-act="${cta.act}" data-c="${c}" data-m="${cta.m}">${go}</button>` : ''}</div></div>`;
   return `${reqBanner()}<div class="homegrid">${head}<div class="hleft">${next.replace('<!--SW-->', sw)}</div><div class="hright"><div class="hcal">${c ? homeCalendar() : ''}</div>${roleMixCard(true)}</div></div>`;
 }
 function homeNext(c, m, off) {
@@ -653,7 +653,7 @@ function homeCta(c, m, mine, open) {
   if (k === 'ah') return btn(T('내 역할 확인하기', 'Review my role'), 'openreserve');
   return btn(m.theme ? T(`테마 "${m.theme}"로 질문 준비하기`, `Prepare topics for "${m.theme}"`) : T('세션 질문 준비하기', 'Prepare your session'), 'openreserve');
 }
-function slotName(k, m) { if (!S.biLang) return esc(roleName(k, m)); const keep = S.biLang; S.biLang = false; const L = S.lang; S.lang = 'ko'; const ko = roleName(k, m); S.lang = 'en'; const en = roleName(k, m); S.lang = L; S.biLang = keep; return ko === en ? esc(ko) : `${esc(ko)}<br><span style="font-weight:400">${esc(en)}</span>`; }
+function slotName(k, m) { if (!S.biLang) return esc(roleName(k, m)).replace(/^Toastmaster$/, 'Toast master'); const keep = S.biLang; S.biLang = false; const L = S.lang; S.lang = 'ko'; const ko = roleName(k, m); S.lang = 'en'; const en = roleName(k, m); S.lang = L; S.biLang = keep; return ko === en ? esc(ko) : `${esc(ko)}<br><span style="font-weight:400">${esc(en)}</span>`; }
 function slot(c, m, k) {
   const e = m.roles && m.roles[k];
   const locked = m.status === 'final';
@@ -665,9 +665,20 @@ function slot(c, m, k) {
 /* ================= role composition (radar) ================= */
 // all: records to draw (default mine); bare: just the chart, for the officer member card
 function roleMixCard(home, all, bare) {
-  const rec = (all || myRecords()).filter(r => r.date.startsWith(yrKey()));
+  // home / officer cards compare two half-years that slide with the calendar:
+  // Jul–Dec shows this year's Jan–Jun vs Jul–Dec; Jan–Jun shows last year's Jul–Dec vs this year's Jan–Jun.
+  const Y = Number(todayStr().slice(0, 4)), Mo = Number(todayStr().slice(5, 7));
+  let A, B, la, lb;
+  if (home || bare) {
+    if (Mo <= 6) { A = [`${Y - 1}-07-01`, `${Y - 1}-12-31`]; B = [`${Y}-01-01`, `${Y}-06-30`]; la = T('전년도 하반기', `Jul–Dec ${Y - 1}`); lb = T('금년도 상반기', `Jan–Jun ${Y}`); }
+    else { A = [`${Y}-01-01`, `${Y}-06-30`]; B = [`${Y}-07-01`, `${Y}-12-31`]; la = T('상반기', 'Jan–Jun'); lb = T('하반기', 'Jul–Dec'); }
+  } else { const y = yrKey(); A = [`${y}-01-01`, `${y}-06-30`]; B = [`${y}-07-01`, `${y}-12-31`]; la = T('상반기', 'Jan–Jun'); lb = T('하반기', 'Jul–Dec'); }
+  const byWindow = !!(home || bare || yrKey());
+  const inR = (d, r) => d >= r[0] && d <= r[1];
+  const all2 = all || myRecords();
+  const rec = byWindow ? all2.filter(r => inR(r.date, A) || inR(r.date, B)) : all2;
   const h1 = {}, h2 = {}; RADAR_TYPES.forEach(t => { h1[t] = 0; h2[t] = 0; });
-  for (const r of rec) { const t = r.type === 'tts' ? null : r.type; if (!t) continue; (Number(r.date.slice(5, 7)) <= 6 ? h1 : h2)[t]++; }
+  for (const r of rec) { const t = r.type === 'tts' ? null : r.type; if (!t) continue; ((byWindow ? inR(r.date, A) : Number(r.date.slice(5, 7)) <= 6) ? h1 : h2)[t]++; }
   const total = rec.length;
   const max = Math.max(2, ...RADAR_TYPES.map(t => Math.max(h1[t], h2[t])));
   const cx = 190, cy = 150, R = 96, N = RADAR_TYPES.length; const RL = { tm: ['진행자', 'Toastmaster'], ge: ['총평가자', 'Gen. Evaluator'], ttm: ['주제 질문 진행', 'Topics Master'], sp: ['발표자', 'Speaker'], ev: ['평가자', 'Evaluator'], timer: ['시간지기', 'Timer'], gram: ['어법지기', 'Grammarian'], ah: ['어지기', 'Ah-Counter'] };
@@ -679,10 +690,10 @@ function roleMixCard(home, all, bare) {
   g += poly(h1, 'rgba(169,178,177,.25)', '#A9B2B1') + poly(h2, 'rgba(0,65,101,.15)', '#003049');
   const q = {}; RADAR_TYPES.forEach(t => { q[t] = [0, 0, 0, 0]; }); for (const r of rec) if (q[r.type]) q[r.type][Math.floor((Number(r.date.slice(5, 7)) - 1) / 3)]++;
   RADAR_TYPES.forEach((t, i) => { const [x, y] = pt(i, 1); const [lx, ly] = pt(i, 1.2); const tip = `${T(RL[t][0], RL[t][1])}|${T('총', 'Total')} ${q[t].reduce((a, b) => a + b, 0)}|${q[t].map((v, j) => `Q${j + 1} ${v}`).join(' · ')}`; g += `<g class="rtip" data-tip="${esc(tip)}" style="cursor:pointer"><line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="transparent" stroke-width="22"/><circle cx="${lx}" cy="${ly}" r="26" fill="transparent"/></g>`; });
-  if (bare) { return `<div class="row xs muted" style="gap:12px;justify-content:flex-end;flex-wrap:wrap"><span>${T(`올해 역할 ${total}회`, `${total} roles this year`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#A9B2B1;display:inline-block"></i>${T('상반기', 'Jan–Jun')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#003049;display:inline-block"></i>${T('하반기', 'Jul–Dec')}</span></div><div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:380px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>`; }
+  if (bare) { return `<div class="row xs muted" style="gap:12px;justify-content:flex-end;flex-wrap:wrap"><span>${T(`역할 ${total}회`, `${total} roles`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#A9B2B1;display:inline-block"></i>${la}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#003049;display:inline-block"></i>${lb}</span></div><div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:380px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>`; }
   const done = RADAR_TYPES.map(t => [t, h1[t] + h2[t]]).sort((a, b) => a[1] - b[1]);
   const least = done[0];
-  const leg = cls => `<div class="${cls} row xs muted" style="gap:12px;justify-content:flex-end"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#A9B2B1;display:inline-block"></i>${T('상반기', 'H1')}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#003049;display:inline-block"></i>${T('하반기', 'H2')}</span></div>`;
+  const leg = cls => `<div class="${cls} row xs muted" style="gap:12px;justify-content:flex-end"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#A9B2B1;display:inline-block"></i>${la}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#003049;display:inline-block"></i>${lb}</span></div>`;
   return `<div class="card"><div class="row between" style="margin-bottom:6px;gap:12px"><div class="row" style="gap:8px;align-items:baseline"><h2>${T('역할 구성', 'Role mix')}</h2><span class="small muted">${T(`총 ${total}회`, `${total} total`)}</span></div><div class="row" style="gap:12px">${home ? leg('mixleg wide') : leg('')}${home ? `<button class="btn sec sm" data-act="go" data-v="summary">${T('결산 전체 보기', 'Full summary')}</button>` : ''}</div></div>
   ${home ? leg('mixleg narrow') : ''}
   <div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:420px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>
@@ -710,7 +721,7 @@ function vMeetings() {
   const monthList = allMyMeetings().filter(m => m.date.startsWith(`${y}-${pad(mo + 1)}`)).sort((a, b) => mKey(a).localeCompare(mKey(b)));
   const anyOfficer = ids.some(isOfficer);
   const events = Object.values(S.events).filter(e => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-  const calCard = `<div class="card" style="padding:16px 12px"><div class="row" style="padding:0 8px 8px;gap:4px"><button class="calnav" data-act="cal" data-d="-1" aria-label="${T('이전 달', 'Previous month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 style="padding:0 8px;white-space:nowrap">${S.lang === 'en' ? `${MON_EN[mo]} ${y}` : `${y}년 ${mo + 1}월`}</h2><button class="calnav" data-act="cal" data-d="1" aria-label="${T('다음 달', 'Next month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span class="grow"></span>${(S._calOnly ? isOfficer(S.curClub) : anyOfficer) ? `<button class="btn sm" data-act="addmeeting" data-c="${S.curClub || ids[0]}">${T('일정 추가 +', 'Add +')}</button>` : ''}</div>
+  const calCard = `<div class="card" style="padding:16px 12px"><div class="row" style="padding:0 8px 8px;gap:4px"><button class="calnav" data-act="cal" data-d="-1" aria-label="${T('이전 달', 'Previous month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 style="padding:0 8px;white-space:nowrap">${S.lang === 'en' ? `${MON_EN[mo]} ${y}` : `${y}년 ${mo + 1}월`}</h2><button class="calnav" data-act="cal" data-d="1" aria-label="${T('다음 달', 'Next month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span class="grow"></span>${(S._calOnly ? isOfficer(S.curClub) : anyOfficer) ? `<button class="btn sec sm" data-act="addmeeting" data-c="${S.curClub || ids[0]}">${T('일정 추가 +', 'Add +')}</button>` : ''}</div>
   <div class="cal">${(S.lang === 'en' ? WD_EN : WD_KO).map((w, i) => `<div class="h" style="${i === 0 ? 'color:#8D0801' : ''}">${w}</div>`).join('')}${cells}</div>
   <div class="row wrap end xs muted" style="gap:12px;padding:8px 8px 0"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${T('디스트릭트 93 행사', 'District 93 events')}</span></div></div>`;
   if (S._calOnly) return calCard;

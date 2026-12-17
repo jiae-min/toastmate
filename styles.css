@@ -361,3 +361,14 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 
 .hnext .card,.hnext{padding:24px}
 .hhead h1{word-break:keep-all}
+/* home tweaks */
+.cal .h{border-bottom:1px solid #EBEBEB;margin-bottom:4px}
+@media(max-width:899px){
+ .hnext>.seg.hclubs{margin:0 auto 16px}
+ .hwhen{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+ .hwhen h1{font-size:24px}
+ .hhead .row.between{align-items:flex-end!important}
+ .hhead h1 .hname,.hhead h1 .hment{display:block}
+ .hhead h1 .hname{font-size:15px;margin-bottom:2px}
+}
+@media(min-width:900px){.hnext>.seg.hclubs{margin:0 0 16px auto}}
