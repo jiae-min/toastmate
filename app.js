@@ -198,23 +198,75 @@ const Store = {
     if (table === 'members') { d.uid = r.uid || ''; d.officer = !!r.officer; }
     return d;
   },
-  onCol(path, cb) {
-    if (this.supa) {
-      const q = supaCol(path);
-      const fire = async () => {
-        let req = this.supa.from(q.table).select('*'); if (q.eq) req = req.eq(q.eq[0], q.eq[1]);
-        const { data, error } = await req;
-        if (error) { console.warn('supa', path, error); S.offline = true; scheduleRender(); return; }
-        S.offline = false; cb((data || []).map(r => ({ id: r.id, ...this.supaRow(q.table, r) })));
-      };
-      const l = { path, supa: true, fire }; this.listeners.push(l); fire();
-      let ch = null;
+  /* Supabase reads, kept small:
+     - every collection is cached in this browser; later visits fetch only rows changed since the last sync (+ a list of ids to drop deleted rows)
+     - live changes arrive as the changed row itself, no refetch
+     - meetings come without their agenda flow (fetched per meeting when an agenda screen opens) and only from the last ~13 months until a history screen needs more */
+  cache: {},
+  ckey(path) { return 'tmc1:' + S.uid + ':' + path; },
+  cload(path) { try { const v = JSON.parse(localStorage.getItem(this.ckey(path)) || 'null'); if (v && v.rows) return v; } catch (e) {} return { rows: {}, sync: '', from: '', hist: false }; },
+  csave(path) { const c = this.cache[path]; if (!c) return; try { localStorage.setItem(this.ckey(path), JSON.stringify({ rows: c.rows, sync: c.sync, from: c.from, hist: !!c.hist })); } catch (e) {} },
+  cclear() { try { Object.keys(localStorage).filter(k => k.startsWith('tmc1:')).forEach(k => localStorage.removeItem(k)); } catch (e) {} },
+  cemit(path) { const c = this.cache[path]; if (!c) return; const docs = Object.entries(c.rows).map(([id, r]) => ({ id, ...r })); for (const f of c.cbs) f(docs); },
+  crow(table, r) { const d = this.supaRow(table === 'meetings_lite' ? 'meetings' : table, r); if (table === 'meetings_lite' && r.has_flow) d._lite = true; return d; },
+  async supaFetch(path, full) {
+    const c = this.cache[path]; const q = supaCol(path); const isM = q.table === 'meetings'; const table = isM ? 'meetings_lite' : q.table;
+    const run = req => { if (q.eq) req = req.eq(q.eq[0], q.eq[1]); return req; };
+    if (isM && !c.sync && !c.from && !c.hist) c.from = ymd(new Date(Date.now() - 400 * 864e5)); // first visit: recent months only
+    let req = run(this.supa.from(table).select('*'));
+    if (c.sync) req = req.gte('updated_at', c.sync);
+    if (isM && c.from && !c.hist) req = req.gte('data->>date', c.from);
+    const [res, ids] = await Promise.all([req, full && c.sync ? run(this.supa.from(table).select('id')) : null]);
+    if (res.error) { console.warn('supa', path, res.error); S.offline = true; scheduleRender(); return; }
+    S.offline = false;
+    for (const r of res.data || []) { const old = c.rows[r.id]; const row = this.crow(table, r); if (old && old.flow && row._lite && old._flowAt === r.updated_at) { row.flow = old.flow; row._lite = false; row._flowAt = old._flowAt; } c.rows[r.id] = row; if (!c.sync || r.updated_at > c.sync) c.sync = r.updated_at; }
+    if (ids && !ids.error) { const keep = new Set((ids.data || []).map(x => String(x.id))); for (const id of Object.keys(c.rows)) if (!keep.has(id)) delete c.rows[id]; }
+    if (!c.sync) c.sync = new Date(0).toISOString();
+    this.csave(path); this.cemit(path);
+  },
+  supaCol(path, cb) {
+    const q = supaCol(path);
+    let c = this.cache[path];
+    if (!c) {
+      c = this.cache[path] = { ...this.cload(path), cbs: [] };
+      if (Object.keys(c.rows).length) setTimeout(() => this.cemit(path), 0);
+      this.supaFetch(path, true);
       if (q.table !== 'reflections') {
-        let t = null; const opts = { event: '*', schema: 'public', table: q.table }; if (q.eq) opts.filter = `${q.eq[0]}=eq.${q.eq[1]}`;
-        ch = this.supa.channel('tm-' + path.replace(/\//g, '-') + '-' + uidGen()).on('postgres_changes', opts, () => { clearTimeout(t); t = setTimeout(fire, 150); }).subscribe();
+        const opts = { event: '*', schema: 'public', table: q.table }; if (q.eq) opts.filter = `${q.eq[0]}=eq.${q.eq[1]}`;
+        c.ch = this.supa.channel('tm-' + path.replace(/\//g, '-') + '-' + uidGen()).on('postgres_changes', opts, p => {
+          if (p.eventType === 'DELETE') { const id = p.old && p.old.id; if (id != null) delete c.rows[id]; }
+          else if (p.new && p.new.id != null) { const row = this.crow(q.table, p.new); if (q.table === 'meetings') row._flowAt = p.new.updated_at; c.rows[p.new.id] = row; }
+          this.csave(path); this.cemit(path);
+        }).subscribe();
       }
-      return () => { this.listeners = this.listeners.filter(x => x !== l); if (ch) this.supa.removeChannel(ch); };
+    } else if (Object.keys(c.rows).length) setTimeout(() => this.cemit(path), 0);
+    const l = { path, supa: true, fire: () => this.supaFetch(path, false) };
+    c.cbs.push(cb); this.listeners.push(l);
+    return () => { this.listeners = this.listeners.filter(x => x !== l); c.cbs = c.cbs.filter(f => f !== cb); };
+  },
+  // older meetings, once per device (history screens)
+  async loadHistory() {
+    for (const [path, c] of Object.entries(this.cache)) {
+      if (!this.supa || c.hist || !/^clubs\/[^/]+\/meetings$/.test(path)) continue;
+      c.hist = true; const q = supaCol(path);
+      const { data, error } = await this.supa.from('meetings_lite').select('*').eq(q.eq[0], q.eq[1]).lt('data->>date', c.from || '9999');
+      if (error) { c.hist = false; continue; }
+      for (const r of data || []) c.rows[r.id] = this.crow('meetings_lite', r);
+      this.csave(path); this.cemit(path);
     }
+  },
+  // the agenda flow of one meeting, when a screen needs it
+  _flowReq: {},
+  needFlow(club, id) {
+    const path = `clubs/${club}/meetings`; const c = this.cache[path]; const key = club + '/' + id;
+    if (!this.supa || !c || !c.rows[id] || !c.rows[id]._lite || this._flowReq[key]) return;
+    this._flowReq[key] = this.supa.from('meetings').select('id,updated_at,flow:data->flow').eq('id', id).maybeSingle().then(({ data }) => {
+      delete this._flowReq[key]; const r = c.rows[id]; if (!r || !data) return;
+      r.flow = data.flow || []; r._lite = false; r._flowAt = data.updated_at; this.csave(path); this.cemit(path);
+    });
+  },
+  onCol(path, cb) {
+    if (this.supa) return this.supaCol(path, cb);
     if (this.db) {
       return this.db.collection(path).onSnapshot(snap => { S.offline = false; cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))); }, err => { console.warn('db', path, err); S.offline = true; scheduleRender(); });
     }
@@ -311,6 +363,12 @@ const typeName = t => TYPES[t] ? T(TYPES[t][0], TYPES[t][1]) : t;
 const PATHS = ['Dynamic Leadership', 'Engaging Humor', 'Motivational Strategies', 'Persuasive Influence', 'Presentation Mastery', 'Visionary Communication', 'Effective Coaching', 'Innovative Planning', 'Leadership Development', 'Strategic Relationships', 'Team Collaboration', 'Basic Training for Toastmasters', 'The Communication Series: Entertaining Speaker + Storytelling'];
 const SPEECH_TIMES = [[4, 6], [5, 7], [8, 10], [18, 22]];
 const LANGS = { en: ['영어', 'English'], ko: ['한국어', 'Korean'], ja: ['일본어', 'Japanese'], 'zh-Hans': ['중국어(간체)', 'Chinese (Simplified)'], 'zh-Hant': ['대만어(번체)', 'Chinese (Traditional)'] };
+// Districts: Korea is 93, Japan is 76. Clubs and events without a district count as 93.
+const DISTRICTS = { '93': ['Toastmasters Korea (District 93)', 'www.district93.org'], '76': ['Toastmasters Japan (District 76)', 'www.district76.org'] };
+const distOf = c => String((S.clubs[c] || {}).district || '93');
+const myDists = () => [...new Set(myClubIds().map(distOf))];
+const myEvents = () => { const d = myDists(); return Object.values(S.events).filter(e => d.includes(String(e.district || '93'))); };
+const distLabel = (ds = myDists()) => T('디스트릭트 ', 'District ') + (ds.length ? ds : ['93']).join(' · ');
 const MISSION = {
   en: 'We provide a supportive and positive learning experience in which members are empowered to develop communication and leadership skills, resulting in greater self-confidence and personal growth.',
   ko: '우리는 지지적이고 긍정적인 학습 경험을 제공함으로써 회원들이 커뮤니케이션과 리더십 기술을 개발해 자신감을 키우고 개인 성장을 이루게 합니다.',
@@ -521,7 +579,10 @@ function page() {
   if (!myClubIds().length && S.view !== 'clubjoin' && S.view !== 'clubnew') return `<div class="main">${clubJoin(true)}</div>${S.toastMsg ? `<div class="toast">${esc(S.toastMsg)}</div>` : ''}`;
   if (resolveRoute()) { setTimeout(scheduleRender, 500); return `<div class="main"><div class="empty-state" style="padding-top:30vh">${logoSvg(56)}<p>${T('불러오는 중…', 'Loading…')}</p></div></div>`; }
   const views = { home: vHome, meetings: vMeetings, log: vLog, summary: vSummary, officer: vOfficer, settings: vSettings, reserve: vReserve, paste: vPaste, flow: vFlow, export: vExport, reflect: vReflect, clubset: vClubSettings, clubjoin: () => clubJoin(false), clubnew: vClubNew, profile: vProfile, admins: vAdmins };
-  const body = (views[S.view] || vHome)();
+  if (['summary', 'log', 'officer'].includes(S.view)) Store.loadHistory && Store.loadHistory();
+  const fm = ['reserve', 'export', 'flow'].includes(S.view) && S.sub && S.sub.c && S.sub.m ? getM(S.sub.c, S.sub.m) : null;
+  if (fm && fm._lite) Store.needFlow(S.sub.c, S.sub.m);
+  const body = fm && fm._lite ? `<div class="empty-state" style="padding-top:20vh">${T('불러오는 중…', 'Loading…')}</div>` : (views[S.view] || vHome)();
   const tabs = [['home', T('홈', 'Home')], ['meetings', T('모임', 'Meetings')], ['log', T('기록', 'Log')], ['summary', T('결산', 'Summary')], ...(myClubIds().some(isOfficer) ? [['officer', T('운영', 'Officer')]] : []), ['settings', T('설정', 'Settings')]];
   const navOn = v => (S.view === v || (v === 'log' && S.view === 'reflect' && S.backTo === 'log') || (v === 'meetings' && (['reserve', 'paste', 'flow', 'export'].includes(S.view) || (S.view === 'reflect' && S.backTo !== 'log'))) || (v === 'settings' && ['clubset', 'clubjoin', 'clubnew', 'admins'].includes(S.view)));
   const side = `<aside class="side"><div class="row" style="padding:0 8px 20px">${logoSvg(40)}<h2 class="blue">ToastMate</h2></div>${tabs.filter(([v]) => v !== 'settings').map(([v, l]) => `<a data-act="go" data-v="${v}" class="${navOn(v) ? 'on' : ''}">${IC[v]}${l}</a>`).join('')}<div style="flex:1"></div><a class="me ${S.view === 'profile' ? 'on' : ''}" data-act="go" data-v="profile" aria-label="${T('내 정보 수정', 'Edit my profile')}"><span class="av">${esc(Array.from(S.me.name || '?')[0].toUpperCase())}</span><span class="grow" style="min-width:0"><b class="small ell" style="display:block">${esc(S.me.name)}</b><span class="xs muted">${adminRole(S.uid) === 'owner' ? T('서버 관리자', 'Server admin') : adminRole(S.uid) === 'admin' ? T('관리자', 'Admin') : T('내 정보 수정', 'Edit profile')}</span></span></a>${(tabs.find(([v]) => v === 'settings') || []).length ? `<a data-act="go" data-v="settings" class="${navOn('settings') ? 'on' : ''}">${IC.settings}${T('설정', 'Settings')}</a>` : ''}${S.mode === 'supa' ? `<a class="sideout" data-act="logout" role="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>${T('로그아웃', 'Sign out')}</a>` : ''}</aside>`;
@@ -613,7 +674,7 @@ function clubJoin(first) {
   return `${first ? `${langBar()}<div class="top" style="padding-top:12px"><div><h1>${T('활동 중인 클럽을 연결해 주세요', 'Connect your clubs')}</h1><div class="small muted">${Store.supa ? T('초대 코드를 입력하거나, 클럽에 가입 요청을 보내 주세요. 운영진이 승인하면 연결돼요.', 'Enter an invite code, or send a join request. You are in once an officer approves.') : T('여러 클럽을 함께 연결할 수 있어요.', 'You can join more than one club.')}</div></div></div>` : topbar(T('클럽 연결', 'Join a club'), '')}
   ${Store.supa ? `<div class="card"><h2 style="margin-bottom:4px">${T('초대 코드로 가입', 'Join with an invite code')}</h2><p class="xs muted" style="margin:0 0 10px">${T('클럽 운영진에게 받은 8자리 코드를 입력하면 바로 연결돼요.', 'Enter the 8-character code from a club officer to join right away.')}</p><div class="row"><input class="inp" id="invcode" value="${esc(S.draft.invcode || '')}" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="${T('예: 3F9A1C7B', 'e.g. 3F9A1C7B')}" style="text-transform:uppercase;letter-spacing:2px"><button class="btn" style="flex:none" data-act="joincode">${T('가입', 'Join')}</button></div></div>` : ''}
   <div class="card">${Store.supa ? `<h2 style="margin-bottom:10px">${T('가입 요청 보내기', 'Request to join')}</h2>` : ''}<label class="f">${T('클럽 검색', 'Search clubs')}<input class="inp" id="clubq" data-live="1" data-act-input="clubq" value="${esc(S.draft.clubq || '')}" placeholder="${T('클럽 이름', 'Club name')}"></label>
-  <div class="row between"><b class="blue">${T('디스트릭트 93', 'District 93')}</b></div>
+  <div class="row between"><b class="blue">${esc(distLabel([...new Set(all.map(([, x]) => String(x.district || '93')))]))}</b></div>
   ${body || `<div class="empty-state">${all.length ? T('검색 결과가 없어요.', 'No matches.') : T('아직 등록된 클럽이 없어요.', 'No clubs yet.')}</div>`}
   <button class="btn sec block" style="margin-top:12px" data-act="go" data-v="clubnew">${T('+ 새 클럽 등록하기', '+ Register a new club')}</button></div>`;
 }
@@ -624,7 +685,8 @@ function clubInfoFields(c) {
   const langs = c.langs && c.langs.length ? c.langs : ['ko'];
   return `<label class="f">${T('공식 모임명', 'Official name')}<input class="inp" id="c_off" value="${esc(c.official || '')}"></label>
   <label class="f">${T('모임 별명 (앱에 표시)', 'Nickname (shown in app)')}<input class="inp" id="c_nick" value="${esc(c.nick || '')}"></label>
-  <div class="two"><div class="f" style="margin-bottom:12px"><div style="margin-bottom:6px">${T('디비전', 'Division')}</div><div class="seg" id="divseg" style="min-height:44px;align-items:center">${['A', 'B', 'C', 'D'].map(d => `<button type="button" class="${(S.draft.cdiv ?? (c.division || '')).toUpperCase() === d ? 'on' : ''}" data-act="divpick" data-v="${d}">${d}</button>`).join('')}</div><input type="hidden" id="c_div" value="${esc(S.draft.cdiv ?? (c.division || ''))}"></div><label class="f">${T('에어리어', 'Area')}<input class="inp" id="c_area" value="${esc(c.area || '')}" placeholder="14"></label></div>
+  <label class="f">${T('디스트릭트', 'District')}<input class="inp" id="c_dist" inputmode="numeric" value="${esc(S.draft.cdist ?? (c.district || '93'))}" data-act-change="cdist" placeholder="93"></label>
+  <div class="two"><div class="f" style="margin-bottom:12px"><div style="margin-bottom:6px">${T('디비전', 'Division')}</div>${String(S.draft.cdist ?? (c.district || '93')) === '93' ? `<div class="seg" id="divseg" style="min-height:44px;align-items:center">${['A', 'B', 'C', 'D'].map(d => `<button type="button" class="${(S.draft.cdiv ?? (c.division || '')).toUpperCase() === d ? 'on' : ''}" data-act="divpick" data-v="${d}">${d}</button>`).join('')}</div><input type="hidden" id="c_div" value="${esc(S.draft.cdiv ?? (c.division || ''))}">` : `<input class="inp" id="c_div" maxlength="2" style="text-transform:uppercase" value="${esc(S.draft.cdiv ?? (c.division || ''))}" placeholder="G">`}</div><label class="f">${T('에어리어', 'Area')}<input class="inp" id="c_area" value="${esc(c.area || '')}" placeholder="14"></label></div>
   <div class="f" style="margin-top:22px"><div style="margin-bottom:8px">${T('클럽 언어', 'Club language')} <span class="xs muted">${T('여러 개 선택할 수 있어요', 'Pick one or more')}</span></div><div class="lchks">${Object.keys(LANGS).map(l => `<button type="button" class="lchk ${langs.includes(l) ? 'on' : ''}" role="checkbox" aria-checked="${langs.includes(l)}" data-act="togglelang" data-l="${l}"><span class="cbox">${langs.includes(l) ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>' : ''}</span>${T(LANGS[l][0], LANGS[l][1])}</button>`).join('')}</div></div>
   <div class="two"><label class="f">${T('모임 시작', 'Starts')}<input class="inp" type="time" id="c_start" value="${esc(c.start || '19:30')}"></label><label class="f">${T('모임 종료', 'Ends')}<input class="inp" type="time" id="c_end" value="${esc(c.end || '21:30')}"></label></div>
   <label class="f" style="margin-top:22px">${T('장소명', 'Venue')}<input class="inp" id="c_venue" value="${esc(c.venue || '')}"></label>
@@ -635,7 +697,7 @@ function clubInfoFields(c) {
 }
 function readClubFields(base) {
   const langs = S.draft.langs || base.langs || ['ko'];
-  return { official: val('c_off'), nick: val('c_nick') || val('c_off'), division: val('c_div').toUpperCase(), area: val('c_area'), langs, start: val('c_start') || '19:30', end: val('c_end') || '21:30', venue: val('c_venue'), address: val('c_addr'), maps: { naver: val('c_naver'), kakao: val('c_kakao'), google: val('c_google') } };
+  return { official: val('c_off'), nick: val('c_nick') || val('c_off'), district: (val('c_dist') || '93').replace(/\D/g, '') || '93', division: val('c_div').toUpperCase(), area: val('c_area'), langs, start: val('c_start') || '19:30', end: val('c_end') || '21:30', venue: val('c_venue'), address: val('c_addr'), maps: { naver: val('c_naver'), kakao: val('c_kakao'), google: val('c_google') } };
 }
 
 /* ================= home ================= */
@@ -741,7 +803,7 @@ function vMeetings() {
   const [y, mo] = S.calMonth; const first = new Date(y, mo, 1); const start = new Date(y, mo, 1 - first.getDay());
   const ids = myClubIds(); const colors = [['#0B3954', '#fff'], ['#BFD7EA', '#0B3954'], ['#F2DF74', '#0C0C0C'], ['#FBF6D9', '#5C4B00'], ['#F4E6E6', '#8D0801']];
   const byDate = {}; for (const m of allMyMeetings()) (byDate[m.date] = byDate[m.date] || []).push(m);
-  const evByDate = {}; for (const e of Object.values(S.events)) (evByDate[e.date] = evByDate[e.date] || []).push(e);
+  const evByDate = {}; for (const e of myEvents()) (evByDate[e.date] = evByDate[e.date] || []).push(e);
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const ds = ymd(d);
@@ -753,14 +815,14 @@ function vMeetings() {
   const mKey = m => m.date + ' ' + (m.start || (S.clubs[m.club] || {}).start || '');
   const monthList = allMyMeetings().filter(m => m.date.startsWith(`${y}-${pad(mo + 1)}`)).sort((a, b) => mKey(a).localeCompare(mKey(b)));
   const anyOfficer = ids.some(isOfficer);
-  const events = Object.values(S.events).filter(e => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
+  const events = myEvents().filter(e => e.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
   const calCard = `<div class="card" style="padding:16px 12px"><div class="row calhead" style="padding:0 8px 8px;gap:4px"><button class="calnav" data-act="cal" data-d="-1" aria-label="${T('이전 달', 'Previous month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 style="padding:0 8px;white-space:nowrap">${S.lang === 'en' ? `${MON_EN[mo]} ${y}` : `${y}년 ${mo + 1}월`}</h2><button class="calnav" data-act="cal" data-d="1" aria-label="${T('다음 달', 'Next month')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><span class="grow"></span>${(() => { const k = new Date(Date.now() + 9 * 3600e3); return S.calMonth[0] === k.getUTCFullYear() && S.calMonth[1] === k.getUTCMonth() ? '' : `<button class="btn sec sm" data-act="caltoday">${T('오늘', 'Today')}</button>`; })()}${(S._calOnly ? isOfficer(S.curClub) : anyOfficer) ? `<button class="btn sec sm" data-act="addmeeting" data-c="${S.curClub || ids[0]}">${T('일정 추가 +', 'Add +')}</button>` : ''}</div>
   <div class="cal">${(S.lang === 'en' ? WD_EN : WD_KO).map((w, i) => `<div class="h" style="${i === 0 ? 'color:#8D0801' : ''}">${w}</div>`).join('')}${cells}</div>
-  <div class="row wrap end xs muted" style="gap:12px;padding:8px 8px 0"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${T('디스트릭트 93 행사', 'District 93 events')}</span></div></div>`;
+  <div class="row wrap end xs muted" style="gap:12px;padding:8px 8px 0"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${esc(distLabel() + T(' 행사', ' events'))}</span></div></div>`;
   if (S._calOnly) return calCard;
   return `<div class="mgrid"><div class="mleft">${calCard}</div><div class="mright">
   <div class="card"><h2 style="margin-bottom:8px">${T('이번 달 모임', 'This month')}</h2><div class="list nolines monthlist">${monthList.length ? monthList.map(m => { const mine = myRolesIn(m.club, m); const past = m.date < todayStr(); return `<div class="li ${past ? 'pastrow' : ''}"><span class="dcol"><span class="dnum">${parseD(m.date).getMonth() + 1}/${parseD(m.date).getDate()}</span><br><b style="color:${past ? '#A1A1AA' : '#0C0C0C'}">${(S.lang === 'en' ? WD_EN : WD_KO)[parseD(m.date).getDay()]}</b></span><button class="grow" style="border:0;background:none;text-align:left;cursor:pointer;padding:0;font:inherit;min-width:0;color:inherit" data-act="meetingsheet" data-c="${m.club}" data-m="${m.id}"><span class="row" style="gap:8px;min-width:0"><b class="ell" style="min-width:0">${esc(meetingLabel(m.club, m))}</b>${past ? '' : ddayTag(m.date)}</span></button>${past ? (mine.length ? `<span class="xs" style="flex:none;color:#A1A1AA;text-align:right">${esc(mine.map(k => roleName(k, m)).join(', '))}</span>` : '') : (mine.length ? `<button class="btn tint sm" data-act="openreserve" data-c="${m.club}" data-m="${m.id}">${esc(roleName(mine[0], m))}${IC.pen}</button>` : m.status !== 'final' ? `<button class="btn sm" data-act="openreserve" data-c="${m.club}" data-m="${m.id}">${T('역할 예약하기', 'Book a role')}</button>` : `<span class="xs muted" style="flex:none">${T('완료', 'Completed')}</span>`)}</div>`; }).join('') : `<div class="empty-state">${T('이번 달에는 모임이 없어요.', 'No meetings this month.')}</div>`}</div></div>
-  <div class="card" style="padding:0;overflow:hidden"><div class="row between" style="background:#8D0801;color:#fff;padding:16px 20px"><h2 style="color:#fff">${T('디스트릭트 93 행사', 'District 93 events')}</h2>${canDistrict() ? `<button class="btn sec sm" data-act="addevent">${T('행사 추가 +', 'Add +')}</button>` : ''}</div><div class="list" style="padding:4px 20px 8px">${events.length ? events.map(e => `<div class="li"><span class="dcol"><span class="dnum">${parseD(e.date).getMonth() + 1}/${parseD(e.date).getDate()}</span><br><b style="color:#0C0C0C">${(S.lang === 'en' ? WD_EN : WD_KO)[parseD(e.date).getDay()]}</b></span><div class="grow row" style="gap:8px;min-width:0"><b class="ell" style="min-width:0">${esc(e.title)}</b>${ddayTag(e.date)}</div>${e.link ? `<a class="btn sm" href="${esc(e.link)}" target="_blank" rel="noopener">${T('신청하기', 'Sign up')}</a>` : ''}</div>`).join('') : `<div class="empty-state">${T('예정된 행사가 없어요.', 'No upcoming events.')}</div>`}</div></div></div></div>`;
+  <div class="card" style="padding:0;overflow:hidden"><div class="row between" style="background:#8D0801;color:#fff;padding:16px 20px"><h2 style="color:#fff">${esc(distLabel() + T(' 행사', ' events'))}</h2>${canDistrict() ? `<button class="btn sec sm" data-act="addevent">${T('행사 추가 +', 'Add +')}</button>` : ''}</div><div class="list" style="padding:4px 20px 8px">${events.length ? events.map(e => `<div class="li"><span class="dcol"><span class="dnum">${parseD(e.date).getMonth() + 1}/${parseD(e.date).getDate()}</span><br><b style="color:#0C0C0C">${(S.lang === 'en' ? WD_EN : WD_KO)[parseD(e.date).getDay()]}</b></span><div class="grow row" style="gap:8px;min-width:0"><b class="ell" style="min-width:0">${esc(e.title)}</b>${ddayTag(e.date)}</div>${e.link ? `<a class="btn sm" href="${esc(e.link)}" target="_blank" rel="noopener">${T('신청하기', 'Sign up')}</a>` : ''}</div>`).join('') : `<div class="empty-state">${T('예정된 행사가 없어요.', 'No upcoming events.')}</div>`}</div></div></div></div>`;
 }
 function mapsHtml(club) {
   const mp = (club && club.maps) || {};
@@ -1082,7 +1144,7 @@ function sessionMismatch(c, m) {
   const i = tpls.findIndex(t => { const ty = new Set(t.flow.map(b => b.type)); return on.every(x => ty.has(x)); });
   return i < 0 ? { types: on } : { types: on, tpl: i, name: tpls[i].name };
 }
-function flowOf(c, m) { return (m && Array.isArray(m.flow) && m.flow.length ? m.flow : (S.clubs[c] && S.clubs[c].flow) || DEFAULT_FLOW()); }
+function flowOf(c, m) { if (m && m._lite) Store.needFlow(c, m.id); return (m && Array.isArray(m.flow) && m.flow.length ? m.flow : (S.clubs[c] && S.clubs[c].flow) || DEFAULT_FLOW()); }
 function blockMin(b, m) {
   if (b.type === 'speeches' && !b.minSet) { let t = 0; for (const k of ['sp1', 'sp2', 'sp3']) { const e = m && m.roles && m.roles[k]; if (e) t += (Number(e.tmax) || 7) + 2; } return t || 20; }
   if (b.type === 'evaluation' && !b.minSet) { let n = 0; for (const k of ['ev1', 'ev2', 'ev3']) if (m && m.roles && m.roles[k]) n++; return n * 3 + 11 || 15; }
@@ -1188,7 +1250,7 @@ function agendaModel(c, m, flowOverride) {
     .sort((a, b) => (a.i ? POSITIONS.indexOf(a.i) : 98 + !a.raw) - (b.i ? POSITIONS.indexOf(b.i) : 98 + !b.raw))
     .map(o => { const pos = o.i ? (L === 'en' ? o.i[0] : o.i[1]) : o.raw; return pos ? `${pos}: ${o.name}` : o.name; }).filter(Boolean);
   if (offL.length) left.push({ label: TL('클럽 임원', 'Club Officers'), lines: offL });
-  left.push({ lines: ['Toastmasters International', 'www.toastmasters.org', 'Toastmasters Korea (District 93)', 'www.district93.org'], links: [1, 3] });
+  { const dd = DISTRICTS[distOf(c)]; left.push({ lines: ['Toastmasters International', 'www.toastmasters.org', ...(dd || ['District ' + distOf(c)])], links: dd ? [1, 3] : [1] }); }
   if (L === 'ko' && (club.venue || club.address)) left.push({ label: '모임장소', lines: [club.venue, club.address].filter(Boolean) });
   left.push({ label: TL('토스트마스터즈 클럽 미션', 'Club Mission'), lines: [MISSION[L]] });
   return { L, title: club.official || clubNick(c), no: m.no, blocks, left, end: t };
@@ -1244,7 +1306,7 @@ function diffText(c, m) {
 }
 const clubLogoCache = {};
 const tiLogo = new Image(); tiLogo.src = 'assets/toastmasters-logo.png';
-function clubLogo(c) { const u = (S.clubs[c] || {}).logo; if (!u) return tiLogo; let im = clubLogoCache[c]; if (!im || im.src !== u) { im = new Image(); im.src = u; clubLogoCache[c] = im; } return im; }
+function clubLogo(c) { const u = (S.clubs[c] || {}).logo; if (!u) return tiLogo; let im = clubLogoCache[c]; if (!im || im.src !== u) { im = new Image(); if (/^https?:/.test(u)) im.crossOrigin = 'anonymous'; im.src = u; clubLogoCache[c] = im; } return im; }
 function wrapText(ctx, text, x, y, maxW, lh) {
   const words = String(text).split(/(\s+)/); let line = '', yy = y;
   const chars = []; for (const w of words) { if (ctx.measureText(w).width > maxW) chars.push(...w.split('')); else chars.push(w); }
@@ -1770,7 +1832,8 @@ document.addEventListener('change', e => {
     im.onerror = () => { URL.revokeObjectURL(url); toast(T('이미지를 읽지 못했어요', 'Could not read the image')); };
     im.src = url; return;
   }
-  if (e.target.dataset.flow === 'min') keepInputs(render); if (e.target.dataset.actChange === 'rdate') reflGo(() => { S.draft.rdate = e.target.value; S.draft.rrole = undefined; }); });
+  if (e.target.dataset.flow === 'min') keepInputs(render); if (e.target.dataset.actChange === 'cdist') { S.draft.cdist = (e.target.value || '93').replace(/\D/g, '') || '93'; keepInputs(render); return; }
+  if (e.target.dataset.actChange === 'rdate') reflGo(() => { S.draft.rdate = e.target.value; S.draft.rrole = undefined; }); });
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -1787,7 +1850,7 @@ document.addEventListener('click', async e => {
       case 'copyaddr': await copy(S.clubs[c].address || ''); break;
       case 'authmode': S.authMode = el.dataset.v; render(); break;
       case 'login': { try { sessionStorage.setItem('toastmate-auth', S.authMode === 'signup' ? 'signup' : 'signin'); if (location.pathname !== BASE) sessionStorage.setItem('toastmate-route', location.pathname); } catch (x) {} const { error } = await Store.supa.auth.signInWithOAuth({ provider: el.dataset.p, options: { redirectTo: location.origin + BASE } }); if (error) toast(T('로그인을 시작하지 못했어요', 'Could not start sign-in')); break; }
-      case 'logout': await Store.supa.auth.signOut(); location.replace(location.pathname); break;
+      case 'logout': Store.cclear(); await Store.supa.auth.signOut(); location.replace(location.pathname); break;
       case 'back': if (S.view === 'reflect' && S.draft.refl && !S.draft.rdone && (!S.draft.redit || S.draft.rdirty)) { reflKeep(); rDraftSave(); } S.draft = {}; S.sheet = null; go(S.backTo || 'home'); break;
       case 'absent': { const me = myMember(c); const m = getM(c, mid); if (!me || !m) return; const on = !absentIds(m).includes(me.id); await Store.update(mPath(c, mid), { absent: { [me.id]: on ? true : null } }); toast(on ? T('불참한다고 해놨어요', 'Marked absent') : T('불참을 취소했어요', 'Absence removed')); render(); break; }
       case 'foldcard': { const k = el.dataset.k; S.fold = S.fold || {}; S.fold[k] = !S.fold[k]; const card = el.closest('.card'); if (card) card.classList.toggle('folded', S.fold[k]); el.setAttribute('aria-expanded', String(!S.fold[k])); el.setAttribute('aria-label', S.fold[k] ? T('펼치기', 'Expand') : T('접기', 'Collapse')); break; }
@@ -1873,7 +1936,7 @@ document.addEventListener('click', async e => {
       case 'savemeeting': await Store.update(mPath(c, mid), { date: val('em_date'), no: val('em_no'), start: val('em_start'), end: val('em_end') }); S.sheet = null; toast(T('저장했어요', 'Saved')); break;
       case 'delmeetingask': S.sheet = confirmSheet(T('이 모임을 삭제할까요?', 'Delete this meeting?'), T('예약된 역할도 함께 사라져요.', 'Booked roles are removed too.'), T('삭제', 'Delete'), 'delmeeting', { c, m: mid }, true); render(); break;
       case 'delmeeting': await Store.del(mPath(c, mid)); S.sheet = null; if (S.view !== 'meetings') go('meetings'); else render(); toast(T('삭제했어요', 'Deleted')); break;
-      case 'addevent': S.sheet = () => `<h2>${T('디스트릭트 93 행사 추가', 'Add District 93 event')}</h2><label class="f" style="margin-top:12px">${T('행사명', 'Title')}<input class="inp" id="ev_t"></label><div class="two"><label class="f">${T('날짜', 'Date')}<input class="inp" type="date" id="ev_d"></label><label class="f">${T('시간', 'Time')}<input class="inp" id="ev_time" placeholder="14:00"></label></div><label class="f">${T('홍보글', 'Description')}<textarea class="inp" id="ev_desc" rows="5" style="min-height:120px" placeholder="${T('어떤 행사인지 소개해 주세요', 'What is this event about?')}"></textarea></label><label class="f">${T('신청 링크', 'Sign-up link')}<input class="inp" id="ev_l" placeholder="https://"></label>
+      case 'addevent': S.sheet = () => `<h2>${esc(distLabel([distOf(S.curClub || myClubIds()[0])]) + T(' 행사 추가', ' · add event'))}</h2><label class="f" style="margin-top:12px">${T('행사명', 'Title')}<input class="inp" id="ev_t"></label><div class="two"><label class="f">${T('날짜', 'Date')}<input class="inp" type="date" id="ev_d"></label><label class="f">${T('시간', 'Time')}<input class="inp" id="ev_time" placeholder="14:00"></label></div><label class="f">${T('홍보글', 'Description')}<textarea class="inp" id="ev_desc" rows="5" style="min-height:120px" placeholder="${T('어떤 행사인지 소개해 주세요', 'What is this event about?')}"></textarea></label><label class="f">${T('신청 링크', 'Sign-up link')}<input class="inp" id="ev_l" placeholder="https://"></label>
   <div style="margin:22px 0 10px;font-weight:600;color:#0C0C0C">${T('장소', 'Venue')}</div>
   <label class="f">${T('장소명', 'Venue name')}<input class="inp" id="ev_p"></label>
   <label class="f">${T('주소', 'Address')}<input class="inp" id="ev_addr"></label>
@@ -1881,7 +1944,7 @@ document.addEventListener('click', async e => {
   <label class="f"><span class="row"><img src="assets/kakao-map.png" width="18" height="18" alt="">${T('카카오맵 링크', 'Kakao Map link')}</span><input class="inp" id="ev_kakao"></label>
   <label class="f"><span class="row"><img src="assets/google-maps.png" width="18" height="18" alt="">${T('Google 지도 링크', 'Google Maps link')}</span><input class="inp" id="ev_google"></label>
   <button class="btn block" data-act="saveevent">${T('추가', 'Add')}</button>`; render(); break;
-      case 'saveevent': { const t = val('ev_t'), d = val('ev_d'); if (!t || !d) { toast(T('행사명과 날짜를 입력해 주세요', 'Enter a title and date')); return; } const link = val('ev_l'); const url = v => /^https?:\/\//.test(v) ? v : ''; await Store.set('events/e' + uidGen(), { title: t, date: d, time: val('ev_time'), desc: val('ev_desc'), venue: val('ev_p'), address: val('ev_addr'), maps: { naver: url(val('ev_naver')), kakao: url(val('ev_kakao')), google: url(val('ev_google')) }, link: url(link), by: S.uid }); S.sheet = null; toast(T('행사를 추가했어요', 'Event added')); break; }
+      case 'saveevent': { const t = val('ev_t'), d = val('ev_d'); if (!t || !d) { toast(T('행사명과 날짜를 입력해 주세요', 'Enter a title and date')); return; } const link = val('ev_l'); const url = v => /^https?:\/\//.test(v) ? v : ''; await Store.set('events/e' + uidGen(), { district: distOf(S.curClub || myClubIds()[0]), title: t, date: d, time: val('ev_time'), desc: val('ev_desc'), venue: val('ev_p'), address: val('ev_addr'), maps: { naver: url(val('ev_naver')), kakao: url(val('ev_kakao')), google: url(val('ev_google')) }, link: url(link), by: S.uid }); S.sheet = null; toast(T('행사를 추가했어요', 'Event added')); break; }
       case 'delevent': await Store.del('events/' + el.dataset.e); S.sheet = null; render(); break;
       case 'openreserve': S.backTo = S.view === 'reserve' ? S.backTo : (['home', 'meetings'].includes(S.view) ? S.view : 'meetings'); S.view = 'reserve'; S.sub = { c, m: mid }; S.sheet = null; render(); break;
       case 'openreflect': S.backTo = 'meetings'; S.draft = {}; S.view = 'reflect'; S.sub = { c, m: mid, key: c + '_' + mid }; S.sheet = null; render(); break;
@@ -2038,6 +2101,11 @@ document.addEventListener('click', async e => {
         const data = readClubFields(S.clubs[c]); const fee = S.draft.fee || {}; const g = id => document.getElementById(id);
         if (g('f_bank')) Object.assign(fee, { bank: val('f_bank'), holder: val('f_holder'), account: val('f_acc'), amount: val('f_amt') });
         const extra = {}; if (S.draft.logo !== undefined) extra.logo = S.draft.logo;
+        if (Store.supa && extra.logo && extra.logo.startsWith('data:')) { // logos live in file storage (cached by the CDN), not inside the club row
+          try { const blob = await (await fetch(extra.logo)).blob(); const name = `${c}/logo-${Date.now()}.png`; const up = await Store.supa.storage.from('club-logos').upload(name, blob, { contentType: 'image/png', cacheControl: '31536000', upsert: false }); if (up.error) throw up.error; extra.logo = Store.supa.storage.from('club-logos').getPublicUrl(name).data.publicUrl; }
+          catch (x) { console.warn('logo upload', x); toast(T('로고를 올리지 못했어요', 'Could not upload the logo')); return; }
+        }
+        { const old = (S.clubs[c] || {}).logo || ''; const mk = '/club-logos/'; if (Store.supa && extra.logo !== undefined && old.includes(mk) && old !== extra.logo) Store.supa.storage.from('club-logos').remove([old.split(mk)[1]]).catch(() => {}); }
         if (g('f_slug')) { const sl = slugify(val('f_slug')); if (sl && Object.keys(S.clubs).some(x => x !== c && clubSlug(x) === sl)) { toast(T('다른 클럽이 쓰는 주소예요', 'Another club uses this address')); return; } if (sl) extra.slug = sl; }
         await Store.update('clubs/' + c, { ...data, fee, ...extra }); S.draft.logo = undefined; toast(T('저장했어요', 'Saved')); break;
       }
