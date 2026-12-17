@@ -487,3 +487,15 @@ b,strong{font-weight:600}
 .ddlist button:hover{background:#F8F6F7}
 .ddlist button.on{color:#0B3954;font-weight:600}
 .ddveil{position:fixed;inset:0;z-index:30}
+/* text on blue fills is always white */
+.btn:not(.sec):not(.tint):not(.red) :is(b,strong,span,.muted,.blue,.small,.xs),.fab *,.chip.on *,.poschip.on *,.rchip.on *,.mchip.like,.mchip.like *,.tag.you *,.rbar button.on,.rbar button.on *,[style*="background:#0B3954"],[style*="background:#0B3954"] *,[style*="background: #0B3954"]{color:#fff!important}
+/* settings */
+.mgroup .mhead{display:block;padding:0;margin:6px 0 2px;cursor:default}
+.lchks{display:flex;flex-wrap:wrap;gap:8px}
+.lchk{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px 0 10px;border:0;border-radius:999px;background:#F8F6F7;color:#5E5E5E;font:inherit;font-size:var(--f14);font-weight:600;cursor:pointer}
+.lchk .cbox{width:20px;height:20px;border-radius:6px;background:#fff;border:1.5px solid #C4C4CC;display:flex;align-items:center;justify-content:center;box-sizing:border-box;flex:none}
+.lchk.on{background:#BFD7EA;color:#0B3954}
+.lchk.on .cbox{background:#0B3954;border-color:#0B3954;color:#fff}
+.about p{margin:0 0 8px;font-size:var(--f13);line-height:1.8;color:#5E5E5E}
+.about p:last-child{margin:0}
+.lchks{margin-bottom:16px}
