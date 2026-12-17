@@ -323,4 +323,4 @@ body.rdragging,body.rdragging *{cursor:grabbing!important;user-select:none;-webk
 @media(max-width:599px){.hometop{flex-direction:column-reverse;align-items:stretch;gap:12px}.hometop .seg.hclubs{align-self:flex-end;max-width:100%}}
 /* text: regular copy #5E5E5E, headings / emphasis / current item #0C0C0C */
 h1,h2,h3,b,strong{color:#0C0C0C}
-.kv>span:first-child{white-space:nowrap}.sheet .row>.xs.muted:first-child{white-space:nowrap}
+.kv>span:first-child{white-space:nowrap}.sheet .row>.xs.muted:first-child{white-space:nowrap;flex:none;min-width:64px}
