@@ -387,3 +387,15 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 /* white text on dark fills keeps its colour */
 .slot.mine b,.slot.mine span{color:inherit}
 .sgroup .btn{border-radius:12px}
+/* home: "Next meeting" in the logo's typeface, light weight (PC) */
+@container (min-width:600px){.hnlabel{font-family:'Montserrat','Pretendard',sans-serif;font-weight:400;font-size:22px;color:#003049}}
+/* meetings: this-month list without lines, more room per row; address icons drop below on phones */
+.monthlist>.li{padding-top:12px;padding-bottom:12px}
+@media(max-width:899px){
+ .addrrow{flex-wrap:wrap}
+ .addrrow>b{flex:1 1 100%}
+ /* phones: fully rounded role box and buttons */
+ .hrolebox,.hnext .btn,.sgroup .btn{border-radius:999px}
+}
+.calhead .btn+.btn{margin-left:4px}
+@media(max-width:479px){.calhead{flex-wrap:nowrap}.calhead h2{font-size:17px;white-space:nowrap}.calhead .btn.sm{padding:0 12px;font-size:13px;min-height:32px}.calhead .calnav{width:28px}}
