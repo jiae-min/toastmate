@@ -107,7 +107,7 @@ div.f{font-size:var(--f14);color:#5E5E5E}
 @media(min-width:480px){.mixleg.wide{display:flex}.mixleg.narrow{display:none}}
 .rrow{display:flex;align-items:center;gap:12px;min-height:46px;flex-wrap:wrap}
 .num{width:28px;height:28px;border-radius:12px;background:#F8F6F7;color:#003049;font-weight:600;font-size:var(--f13);display:flex;align-items:center;justify-content:center;flex:none;margin-top:9px}
-.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:calc(100% - 32px);max-width:528px;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-radius:20px;padding:8px 4px;box-shadow:0 8px 24px rgba(24,24,27,.08);z-index:20}
+.nav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:calc(100% - 32px);max-width:528px;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.5);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-radius:20px;padding:8px 4px;box-shadow:0 8px 24px rgba(24,24,27,.08);z-index:20}
 .nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:56px;text-decoration:none;color:#5E5E5E;font-size:var(--f12);font-weight:600;line-height:14px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:none}
 .nav a i{display:flex;width:38px;height:38px;flex:none;border-radius:16px;align-items:center;justify-content:center;transition:none}
 .nav a.on{color:#0C0C0C;font-weight:600}.nav a.on i{background:#F8F6F7;color:#0C0C0C}
@@ -394,7 +394,7 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 .slot.mine b,.slot.mine span{color:inherit}
 .sgroup .btn{border-radius:12px}
 /* home: "Next meeting" in the logo's typeface, light weight (PC) */
-@container (min-width:600px){.hnlabel{font-family:'Montserrat','TMKoLight','Pretendard',sans-serif;font-weight:400;font-size:var(--f22);color:#003049}}
+@container (min-width:600px){.hnlabel{font-family:'Montserrat','TMKoLight','Pretendard',sans-serif;font-weight:400;font-size:var(--f18);color:#003049}}
 /* meetings: this-month list without lines, more room per row; address icons drop below on phones */
 .monthlist>.li{padding-top:12px;padding-bottom:12px}
 @media(max-width:899px){
@@ -469,3 +469,5 @@ b,strong{font-weight:600}
 .spmove{display:flex;flex-direction:column;align-items:center;gap:2px}
 .spmv{border:0;background:none;color:#A1A1AA;width:28px;height:24px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:6px}
 .spmv:hover{background:#F8F6F7;color:#0C0C0C}
+
+.slot{font-family:'Montserrat','Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}

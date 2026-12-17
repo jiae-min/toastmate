@@ -654,7 +654,7 @@ function homeCta(c, m, mine, open) {
   if (k === 'ah') return btn(T('내 역할 확인하기', 'Review my role'), 'openreserve');
   return btn(m.theme ? T(`테마 "${m.theme}"로 질문 준비하기`, `Prepare topics for "${m.theme}"`) : T('세션 질문 준비하기', 'Prepare your session'), 'openreserve');
 }
-function slotName(k, m) { if (!S.biLang) return esc(roleName(k, m)).replace(/^Toastmaster$/, 'Toast<br class="mbr">master'); const keep = S.biLang; S.biLang = false; const L = S.lang; S.lang = 'ko'; const ko = roleName(k, m); S.lang = 'en'; const en = roleName(k, m); S.lang = L; S.biLang = keep; return ko === en ? esc(ko) : `${esc(ko)}<br><span style="font-weight:400">${esc(en)}</span>`; }
+function slotName(k, m) { if (!S.biLang) return esc(roleName(k, m)).replace(/^Toastmaster$/, 'Toast<br class="mbr">master').replace(/^General Evaluator$/, 'General <br class="mbr">Evaluator').replace(/^Table Topics Master$/, 'Table Topics <br class="mbr">Master'); const keep = S.biLang; S.biLang = false; const L = S.lang; S.lang = 'ko'; const ko = roleName(k, m); S.lang = 'en'; const en = roleName(k, m); S.lang = L; S.biLang = keep; return ko === en ? esc(ko) : `${esc(ko)}<br><span style="font-weight:400">${esc(en)}</span>`; }
 function slot(c, m, k) {
   const e = m.roles && m.roles[k];
   const locked = m.status === 'final';
