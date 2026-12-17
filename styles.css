@@ -9,7 +9,7 @@
 html{overflow-x:hidden}
 body{overflow-x:hidden;overflow-x:clip} /* clip keeps position:sticky working (hidden would make body a scroll box) */
 body{margin:0;background:#F8F6F7;color:#5E5E5E;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',system-ui,sans-serif;font-size:var(--f16);-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-family:'Montserrat','TMKo','Pretendard Variable','Pretendard','Noto Sans KR',sans-serif;margin:0;font-weight:700}
+h1,h2,h3{font-family:'Montserrat','TMKo','Pretendard Variable','Pretendard','Noto Sans KR',sans-serif;margin:0;font-weight:600}
 h1{font-size:var(--f24)}h2{font-size:var(--f18)}h3{font-size:var(--f16)}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:#003049}
@@ -138,7 +138,7 @@ div.f{font-size:var(--f14);color:#5E5E5E}
 .hm span{aspect-ratio:1/1;border-radius:4px;background:#F8F6F7}
 .hm span.l1{background:#CFE0EC}.hm span.l2{background:#9DBDD4}.hm span.l3{background:#5E8FB2}.hm span.l4{background:#28658E}.hm span.l5{background:#003049}
 .hm .ml{aspect-ratio:auto;background:none;text-align:center;font-size:var(--f10h);color:#5E5E5E;padding-top:4px}
-.kpi b{font-family:Montserrat,'TMKo',sans-serif;font-weight:700;font-size:var(--f24);color:#003049}
+.kpi b{font-family:Montserrat,'TMKo',sans-serif;font-weight:600;font-size:var(--f24);color:#003049}
 .bar{height:8px;border-radius:4px;background:#F8F6F7;overflow:hidden}
 .bar>i{display:block;height:100%;background:#003049;border-radius:4px}
 .check{width:24px;height:24px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center}
