@@ -1,9 +1,12 @@
+/* Korean text next to Montserrat uses Gmarket Sans (Medium for headings, Light for the light label) */
+@font-face{font-family:'TMKo';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff');font-weight:100 900;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3}
+@font-face{font-family:'TMKoLight';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff') format('woff');font-weight:100 900;font-display:swap;unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3}
 :root{--bg:#F8F6F7;--card:#FFFFFF;--sel:#EBEBEB;--text:#5E5E5E;--strong:#0C0C0C;--blue:#003049;--red:#8D0801;--red-tint:#F4E6E6;--blue-tint:#E1E8EC} /* colour reference */
 *{box-sizing:border-box}
 html{overflow-x:hidden}
 body{overflow-x:hidden;overflow-x:clip} /* clip keeps position:sticky working (hidden would make body a scroll box) */
 body{margin:0;background:#F8F6F7;color:#5E5E5E;font-family:'Pretendard','Noto Sans KR',system-ui,sans-serif;font-size:16px;-webkit-font-smoothing:antialiased}
-h1,h2,h3{font-family:'Montserrat','Pretendard','Noto Sans KR',sans-serif;margin:0;font-weight:700}
+h1,h2,h3{font-family:'Montserrat','TMKo','Pretendard','Noto Sans KR',sans-serif;margin:0;font-weight:700}
 h1{font-size:24px}h2{font-size:18px}h3{font-size:16px}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:#003049}
@@ -34,7 +37,7 @@ label.f{display:flex;flex-direction:column;gap:8px;font-size:14px;color:#5E5E5E;
 div.f{font-size:14px;color:#5E5E5E}
 .offbar .btn.sec{background:#fff}
 .dcol{width:44px;text-align:center;flex:none}
-@media(max-width:899px){.dcol{width:auto;min-width:64px;display:flex;align-items:baseline;gap:4px;text-align:left}.dcol br{display:none}.dcol .dnum{font-size:11px}}
+@media(max-width:899px){.dcol{width:auto;min-width:64px;display:flex;align-items:center;gap:4px;text-align:left}.dcol br{display:none}.dcol .dnum{font-size:11px}}
 .pastrow{color:#A1A1AA}.pastrow .xs.muted{color:#C4C4CC}
 .reqban{background:#FBF6D9;margin-top:4px}
 .reqban .li{display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 0}
@@ -73,7 +76,7 @@ div.f{font-size:14px;color:#5E5E5E}
 .slot.empty b{color:#003049}
 .slot.mine{background:#8D0801;color:#fff}.slot.mine b{color:#fff}
 .slots{padding:0}
-.calnav{border:0;background:none;color:#0C0C0C;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;flex:none}
+.calnav{border:0;background:none;color:#A1A1AA;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%;flex:none}
 .fab{position:fixed;right:max(20px,calc(50% - 264px));bottom:96px;z-index:21;height:52px;padding:0 20px;border:0;border-radius:999px;background:#003049;color:#fff;font-size:15px;font-weight:700;box-shadow:0 8px 22px rgba(0,65,101,.28);cursor:pointer;display:flex;align-items:center;gap:8px}
 @media(min-width:900px){.fab{right:40px;bottom:36px}}
 .segs{display:flex;background:#F8F6F7;border-radius:999px;padding:4px;gap:4px;overflow-x:auto;scrollbar-width:none}
@@ -132,7 +135,7 @@ div.f{font-size:14px;color:#5E5E5E}
 .hm span{aspect-ratio:1/1;border-radius:4px;background:#F8F6F7}
 .hm span.l1{background:#CFE0EC}.hm span.l2{background:#9DBDD4}.hm span.l3{background:#5E8FB2}.hm span.l4{background:#28658E}.hm span.l5{background:#003049}
 .hm .ml{aspect-ratio:auto;background:none;text-align:center;font-size:10.5px;color:#5E5E5E;padding-top:4px}
-.kpi b{font-family:Montserrat,sans-serif;font-size:24px;color:#003049}
+.kpi b{font-family:Montserrat,'TMKo',sans-serif;font-size:24px;color:#003049}
 .bar{height:8px;border-radius:4px;background:#F8F6F7;overflow:hidden}
 .bar>i{display:block;height:100%;background:#003049;border-radius:4px}
 .check{width:24px;height:24px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center}
@@ -343,9 +346,9 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 .hnextgrid{display:grid;grid-template-columns:1fr;gap:16px}
 .hinfo{display:flex;flex-direction:column}
 .hinfo h1{white-space:nowrap}
-.hwhen{display:flex;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+.hwhen{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:4px 12px}
 .hwhen h1{font-size:24px}
-.hrolebox{background:#F8F6F7;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;min-height:48px;box-sizing:border-box}
+.hrolebox{background:#F8F6F7;border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:48px;box-sizing:border-box}
 .hnext .btn{border-radius:12px}
 @container (min-width:600px){
  .hnhead{flex-direction:row;align-items:center;justify-content:space-between}
@@ -388,7 +391,7 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 .slot.mine b,.slot.mine span{color:inherit}
 .sgroup .btn{border-radius:12px}
 /* home: "Next meeting" in the logo's typeface, light weight (PC) */
-@container (min-width:600px){.hnlabel{font-family:'Montserrat','Pretendard',sans-serif;font-weight:400;font-size:22px;color:#003049}}
+@container (min-width:600px){.hnlabel{font-family:'Montserrat','TMKoLight','Pretendard',sans-serif;font-weight:400;font-size:22px;color:#003049}}
 /* meetings: this-month list without lines, more room per row; address icons drop below on phones */
 .monthlist>.li{padding-top:12px;padding-bottom:12px}
 @media(max-width:899px){
@@ -399,3 +402,22 @@ h1,h2,h3,b,strong{color:#0C0C0C}
 }
 .calhead .btn+.btn{margin-left:4px}
 @media(max-width:479px){.calhead{flex-wrap:nowrap}.calhead h2{font-size:17px;white-space:nowrap}.calhead .btn.sm{padding:0 12px;font-size:13px;min-height:32px}.calhead .calnav{width:28px}}
+
+/* role mix tooltip: role + total, then quarters two per line */
+.tiprow{display:flex;justify-content:space-between;gap:16px}
+.tipq{display:grid;grid-template-columns:auto auto;gap:2px 16px;margin-top:6px;color:rgba(255,255,255,.8)}
+.tipbox{padding:12px 16px}
+/* this month: date and weekday the same size */
+.dcol{font-size:14px;color:#5E5E5E;line-height:1.35}
+.dcol .dnum{font-size:14px}
+.dcol b{font-size:14px}
+/* officer cards: flat, lighter names */
+.card.mcard{box-shadow:none}
+.mname{font-weight:500;color:#0C0C0C}
+.tag.you{background:#003049;color:#fff}
+/* mobile menu: roomier, even padding */
+@media(max-width:899px){.nav{padding:8px}.nav a{height:auto;padding:8px 4px;gap:6px}}
+/* text boxes: centre text in its line box (no descender-based baseline) */
+.hrolebox{align-items:center}
+.hrolebox b,.hrolebox span{line-height:1.2}
+.tipbox b{color:#fff}
