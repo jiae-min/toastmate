@@ -1442,17 +1442,26 @@ function monthGroups(items, row) { // items sorted newest first, each with .date
 function vLog() {
   const tab = S.logTab === 'path' ? 'path' : 'refl';
   const level = Number((S.me && S.me.level) || 1);
-  const tabs = `<div class="seg" style="margin:16px 12px 12px;background:#fff">${[['refl', T('복기', 'Reflection')], ['path', T('패스웨이', 'Pathways')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" style="${tab === k ? 'background:#F8F6F7' : ''}" data-act="logtab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  const segs = `<div class="segs offtabs">${[['refl', T('복기', 'Reflection')], ['path', T('패스웨이', 'Pathways')]].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="logtab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  let dd = '';
+  if (tab === 'refl') {
+    const ids = myClubIds(); const rf = S.reflClub || 'all';
+    const opts = [['all', T('전체', 'All')], ...ids.map(id => [id, clubName(id)]), ['out', T('모임 밖', 'Outside')]];
+    const cur = (opts.find(o => o[0] === rf) || opts[0])[1];
+    const chev = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${S.logDD ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
+    dd = `<div class="dd">${S.logDD ? '<div class="ddveil" data-act="logdd"></div>' : ''}<button class="ddbox" data-act="logdd" aria-expanded="${!!S.logDD}"><span class="ell">${esc(cur)}</span>${chev}</button>${S.logDD ? `<div class="ddlist">${opts.map(([k, l]) => `<button class="${k === rf ? 'on' : ''}" data-act="reflclub" data-c="${k}">${esc(l)}</button>`).join('')}</div>` : ''}</div>`;
+  }
+  const tabs = `<div class="offbar2">${segs}${dd}</div>`;
   let body = '';
   if (tab === 'path') {
     const pr = pathwaysProgress(); const all = Object.values(pr).flat(); const done = all.filter(x => x.done).length;
     body = `<div class="card"><div class="row between"><h2 class="blue">${T('레벨별 필수 역할', 'Required roles by level')}</h2><span class="small">${T('전체', 'All')} <b>${done} / ${all.length}</b></span></div><div class="bar" style="margin-top:10px"><i style="width:${all.length ? done / all.length * 100 : 0}%"></i></div><p class="xs muted" style="margin:10px 0 0">${T('운영진이 모임을 완료 처리하면 맡은 역할이 날짜·회차와 함께 자동으로 체크돼요. Successful Club Series 발표는 동그라미를 눌러 직접 체크해요.', 'Roles are checked when officers complete a meeting. Tap the circle to tick Successful Club Series presentations.')}</p></div>
     ${[1, 2, 3, 4].map(lv => { const items = pr[lv]; const n = items.filter(x => x.done).length; return `<div class="card"><div class="row between" style="margin-bottom:4px"><h2>${T('레벨', 'Level')} ${lv}</h2><span class="tag ${n === items.length ? '' : 'gray'}">${n === items.length ? T('완료', 'Done') + ' ' : ''}${n}/${items.length}</span></div><div class="list">${items.map(x => `<div class="li"><span class="check ${x.done ? 'on' : 'off'}" ${x.rq.manual && !x.scs ? `data-act="manual" data-k="${x.rq.manual}" style="cursor:pointer" role="checkbox" aria-checked="${x.done}"` : ''}>${x.done ? IC.ok : ''}</span><div class="grow"><b class="small">${esc(T(x.rq.ko, x.rq.en))}</b>${x.scs ? `<div class="xs muted">${esc(x.scs.title)}</div>` : x.rq.manual && !x.done ? `<div class="xs muted">${T('발표했다면 눌러서 체크', 'Tap to tick when done')}</div>` : ''}</div><span class="xs muted" style="text-align:right;white-space:nowrap;flex:none">${x.rec ? `${shortD(x.rec.date)} ${esc(meetingLabel(x.rec.club, x.rec.meeting))}` : x.scs ? shortD(x.scs.date) : x.date ? shortD(x.date) : T('대기', 'Pending')}</span></div>`).join('')}</div></div>`; }).join('')}`;
   } else {
-    const ids = myClubIds(); const rf = ids.length >= 2 ? (S.reflClub || 'all') : 'all';
+    const ids = myClubIds(); const rf = S.reflClub || 'all';
     const list = Object.entries(S.refl).map(([id, v]) => ({ id, ...v })).filter(r => (r.date || '').startsWith(String(logYear()))).filter(r => rf === 'all' || (rf === 'out' ? !r.meeting : r.club === rf)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.savedAt || 0) - (a.savedAt || 0));
     const stars = n => n ? `<span style="color:#8D0801;letter-spacing:1px">${'★'.repeat(n)}</span><span style="color:#D5DADA;letter-spacing:1px">${'★'.repeat(5 - n)}</span>` : '';
-    const chips = ids.length < 2 ? '' : `<div style="padding:0 12px 12px"><div class="segs">${[['all', T('전체', 'All')], ...ids.map(id => [id, clubName(id)]), ['out', T('모임 밖', 'Outside')]].map(([k, l]) => `<button class="${rf === k ? 'on' : ''}" data-act="reflclub" data-c="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    const chips = '';
     body = `${chips}<button class="fab" data-act="newrefl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>${T('새 복기', 'New')}</button>
     <div class="card"><div class="row" style="justify-content:center;margin-bottom:4px">${yearSeg()}</div>${list.length ? monthGroups(list, r => { const m = r.club && r.meeting ? getM(r.club, r.meeting) : null; const name = m ? meetingLabel(r.club, m) : (r.roleText || (r.club ? clubName(r.club) : T('모임 밖 복기', 'Outside a meeting'))); return `<div class="row" style="padding:8px 0;gap:12px"><button class="row grow" style="border:0;background:none;text-align:left;cursor:pointer;font:inherit;padding:4px 0;gap:12px;min-width:0" data-act="openrefl" data-id="${esc(r.id)}"><span class="xs muted" style="width:52px;flex:none;white-space:nowrap">${dayLbl(r.date || todayStr())}</span><b class="small ell" style="min-width:0">${esc(name)}</b><span class="xs" style="flex:none">${stars((r.answers || {}).rating)}</span></button><button class="ibtn tool" style="width:32px;height:32px" data-act="openrefl" data-id="${esc(r.id)}" aria-label="${T('수정', 'Edit')}" title="${T('수정', 'Edit')}">${IC.pen}</button><button class="ibtn tool red" style="width:32px;height:32px" data-act="delreflask" data-id="${esc(r.id)}" aria-label="${T('삭제', 'Delete')}" title="${T('삭제', 'Delete')}">${IC.x}</button></div>`; }) : `<div class="empty-state">${T('아직 복기가 없어요.', 'No reflections yet.')}</div>`}</div>`;
   }
@@ -2041,12 +2050,13 @@ document.addEventListener('click', async e => {
       case 'plevel': { S.draft.plevel = Number(el.dataset.v); const h = document.getElementById('p_level'); if (h) h.value = S.draft.plevel; document.querySelectorAll('#lvltabs button').forEach(b => { const on = Number(b.dataset.v) === S.draft.plevel; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); break; }
       case 'nametab': { S.nameTab = el.dataset.l; document.querySelectorAll('#nametabs button').forEach(b => b.classList.toggle('on', b.dataset.l === S.nameTab)); document.querySelectorAll('[data-namefield]').forEach(i => { i.style.display = i.dataset.namefield === S.nameTab ? '' : 'none'; }); const f = document.getElementById('p_name_' + S.nameTab); if (f) f.focus(); break; }
       case 'logyear': S.logYear = Number(el.dataset.y); render(); break;
-      case 'reflclub': S.reflClub = c; render(); break;
+      case 'reflclub': S.reflClub = c; S.logDD = false; render(); break;
       case 'offtab': S.offTab = el.dataset.t; render(); break;
       case 'memopen': { const o = S.memOpen || (S.memOpen = {}); o[el.dataset.v] = !o[el.dataset.v]; render(); break; }
       case 'notelevel': { await saveNote(c, el.dataset.v, { level: Number(el.dataset.l) }); render(); break; }
       case 'notetoggle': { const id = el.dataset.v, f = el.dataset.f, k = el.dataset.k; const nt = noteOf(c, id); const cur = nt[f] || []; const other = f === 'likes' ? 'avoids' : 'likes'; const patch = { [f]: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] }; if (!cur.includes(k) && (nt[other] || []).includes(k)) patch[other] = nt[other].filter(x => x !== k); await saveNote(c, id, patch); render(); break; }
-      case 'logtab': S.logTab = el.dataset.t; render(); break;
+      case 'logtab': S.logTab = el.dataset.t; S.logDD = false; render(); break;
+      case 'logdd': S.logDD = !S.logDD; render(); break;
       case 'dcpclub': S.dcpClub = c; S.offDD = false; render(); break;
       case 'offdd': S.offDD = !S.offDD; render(); break;
       case 'dcpstep': { const cc = S.dcpClub, py = progYear(); const cur = (((S.clubs[cc] || {}).dcp || {})[py] || {})[el.dataset.f] || 0; const v = Math.max(0, Number(cur) + Number(el.dataset.d)); await Store.update('clubs/' + cc, { dcp: { [py]: { [el.dataset.f]: v } } }); break; }
