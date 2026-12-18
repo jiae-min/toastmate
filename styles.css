@@ -544,3 +544,10 @@ b,strong{font-weight:600}
 /* "+ New" reflection: floating button on phones, in the tab row on wide screens */
 .logadd{display:none;min-height:44px;gap:6px;flex:none}
 @media(min-width:900px){.logadd{display:inline-flex;align-items:center}.fab[data-act="newrefl"]{display:none}}
+/* members of several clubs keep the label on the club row, as before */
+@container (min-width:600px){
+ .hnhead:has(.seg){justify-content:space-between}
+ .hnhead:has(.seg) .hnl-out{display:block}
+ .hnhead:has(.seg) + .hnextgrid .hnl-in{display:none}
+ .hnhead:has(.seg) + .hnextgrid .hinfo{justify-content:flex-end}
+}
