@@ -528,3 +528,15 @@ b,strong{font-weight:600}
 .pwrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .pwhen{white-space:nowrap;flex:none;text-align:right}
 @media(max-width:899px){.pwrow{flex-direction:column;align-items:flex-start;gap:2px}.pwrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.pwhen{text-align:left}}
+/* next meeting: on wide cards the label sits in the left column, level with the top of "My role" */
+.hnl-in{display:none}
+.hnhead:not(:has(.seg)){display:none}
+.hnhead:not(:has(.seg)) + .hnextgrid .hnl-in{display:block}
+@container (min-width:600px){
+ .hnl-out{display:none}
+ .hnl-in{display:block}
+ .hinfo{justify-content:space-between;gap:16px}
+ .hnhead{justify-content:flex-end}
+}
+.hnl-in{margin-bottom:8px}
+@container (min-width:600px){.hnl-in{margin-bottom:0}}
