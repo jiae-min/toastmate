@@ -551,3 +551,15 @@ b,strong{font-weight:600}
  .hnhead:has(.seg) + .hnextgrid .hnl-in{display:none}
  .hnhead:has(.seg) + .hnextgrid .hinfo{justify-content:flex-end}
 }
+/* summary: one column in reading order; at 1200px+ two columns 60 / 40, year switch on top of the right column */
+.sumgrid{display:none}
+.sumyear{display:flex;justify-content:flex-end;margin:0 12px 12px 0}
+@media(min-width:1200px){
+ .main:has(.sumgrid){max-width:1120px}
+ .sumone{display:none}
+ .sumgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+ .sumleft .card{margin-right:12px}.sumright .card{margin-left:0}
+ .top:has(.sumtopseg){display:none}
+}
+/* stable page width when switching tabs: keep room for the scrollbar */
+html{scrollbar-gutter:stable}
