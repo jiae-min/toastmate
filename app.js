@@ -1438,7 +1438,7 @@ const logYear = () => { const ys = logYears(); if (!ys.includes(S.logYear)) S.lo
 const yearSeg = () => `<div class="seg" style="width:210px;flex:none">${logYears().map(y => `<button class="${y === logYear() ? 'on' : ''}" data-act="logyear" data-y="${y}">${y}</button>`).join('')}</div>`;
 function monthGroups(items, row) { // items sorted newest first, each with .date
   const groups = []; for (const r of items) { const k = (r.date || '').slice(0, 7); let g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k, items: [] }); g.items.push(r); }
-  return groups.map((g, i) => { const [yy, mm] = g.k.split('-').map(Number); return `<div style="${i ? 'border-top:1px solid #EBEBEB;margin-top:10px;padding-top:14px' : 'padding-top:4px'}"><h3 style="margin-bottom:2px">${T(`${mm}월`, MON_FULL_EN[mm - 1])}</h3>${g.items.map(row).join('')}</div>`; }).join('');
+  return groups.map((g, i) => { const [yy, mm] = g.k.split('-').map(Number); return `<div style="${i ? 'margin-top:10px;padding-top:15px' : 'padding-top:4px'}"><h3 style="margin-bottom:2px">${T(`${mm}월`, MON_FULL_EN[mm - 1])}</h3>${g.items.map(row).join('')}</div>`; }).join('');
 }
 function vLog() {
   const tab = S.logTab === 'path' ? 'path' : 'refl';
