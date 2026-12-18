@@ -511,3 +511,5 @@ b,strong{font-weight:600}
 .goalseg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .goalseg::-webkit-scrollbar{display:none}
 .goalseg button{flex:1 0 auto;padding:0 10px;white-space:nowrap}
+/* segments: no shadow anywhere */
+.seg button.on,.segs button.on,.seg .on,.segs .on{box-shadow:none!important}
