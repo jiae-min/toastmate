@@ -541,3 +541,6 @@ b,strong{font-weight:600}
 .hnl-in{margin-bottom:8px}
 @container (min-width:600px){.hnl-in{margin-bottom:0}}
 .offbar2{min-height:44px;box-sizing:content-box}
+/* "+ New" reflection: floating button on phones, in the tab row on wide screens */
+.logadd{display:none;min-height:44px;gap:6px;flex:none}
+@media(min-width:900px){.logadd{display:inline-flex;align-items:center}.fab[data-act="newrefl"]{display:none}}
