@@ -540,3 +540,4 @@ b,strong{font-weight:600}
 }
 .hnl-in{margin-bottom:8px}
 @container (min-width:600px){.hnl-in{margin-bottom:0}}
+.offbar2{min-height:44px;box-sizing:content-box}
