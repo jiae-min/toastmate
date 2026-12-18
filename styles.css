@@ -507,3 +507,7 @@ b,strong{font-weight:600}
 .goalopt+.goalopt{border-top:1px solid #EBEBEB}
 .goalopt .goalsel{margin-top:10px}
 .goalrow+.goalrow{margin-top:16px}
+.goalttl{font-size:var(--f15);font-weight:600;color:#0C0C0C}
+.goalseg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.goalseg::-webkit-scrollbar{display:none}
+.goalseg button{flex:1 0 auto;padding:0 10px;white-space:nowrap}
