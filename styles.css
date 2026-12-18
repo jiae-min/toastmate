@@ -556,3 +556,5 @@ html{scrollbar-gutter:stable}
 /* home: Pathways next step fills the left column, wide screens only */
 .pathnext{display:none}
 @media(min-width:1200px){.homegrid .pathnext{display:block}}
+.ghint-s{display:none}
+@media(max-width:599px){.ghint-l{display:none}.ghint-s{display:inline}}
