@@ -503,8 +503,8 @@ b,strong{font-weight:600}
 .lchk .flag{font-size:18px;line-height:1}
 .pgroup{margin-bottom:40px}
 .pgroup > .f:last-child,.pgroup .f:last-child{margin-bottom:0}
-.goalopt{padding:12px 0}
-.goalopt+.goalopt{border-top:1px solid #EBEBEB}
+.goalopt{padding:20px 0}
+.goalopt+.goalopt{border-top:0}
 .goalopt .goalsel{margin-top:10px}
 .goalrow+.goalrow{margin-top:16px}
 .goalttl{font-size:var(--f15);font-weight:600;color:#0C0C0C}
