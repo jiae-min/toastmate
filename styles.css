@@ -595,3 +595,10 @@ select.inp{min-height:48px}
 .seg button,.segs button{white-space:nowrap}
 .seg button{padding:0 6px}
 @media(max-width:899px){.slot{padding:8px 4px}.slot .sr{white-space:nowrap}}
+/* meeting sheet: address stays on one line; the icons drop to the next line when both don't fit */
+.addrrow,.addrrow{flex-wrap:wrap}
+.addrrow>.addrtxt{flex:1 0 auto;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.addricons{flex:none;margin-left:auto}
+.kv:has(.addrrow){align-items:start}
+.kv:has(.addrrow)>span:first-child{line-height:36px}
+.addrrow>.addrtxt{line-height:36px}
