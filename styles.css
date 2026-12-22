@@ -699,3 +699,5 @@ select.inp{min-height:48px}
 .sech{margin-bottom:24px}
 #p_goals>p.xs,.card>h2+p.xs{margin-bottom:12px!important}
 #p_goals .goalopt:first-of-type,.card>h2+p.xs+.goalopt{padding-top:16px}
+.reqnote{margin:12px 0 0;text-align:right}
+.about .aboutop{justify-content:flex-end}
