@@ -602,3 +602,6 @@ select.inp{min-height:48px}
 .kv:has(.addrrow){align-items:start}
 .kv:has(.addrrow)>span:first-child{line-height:36px}
 .addrrow>.addrtxt{line-height:36px}
+/* rectangular segment (Chair): inner choice follows the outer corner (16 outer - 4 padding = 12) */
+.seg.rect{border-radius:16px}
+.seg.rect button{border-radius:12px}
