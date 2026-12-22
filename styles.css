@@ -54,7 +54,7 @@ div.f{font-size:var(--f14);color:#5E5E5E}
 .poschip span{font-size:var(--f12);color:#5E5E5E;line-height:1.3}
 .poschip.on{background:#0B3954;color:#fff}.poschip.on span{color:#EBEBEB}
 #invcode::placeholder{text-transform:none;letter-spacing:0}
-.req{color:#1A73E8;font-weight:600;margin-left:3px}
+.req{color:#8D0801;font-weight:600;margin-left:3px}
 .pfx{display:flex;align-items:center;background:#F8F6F7;border-radius:12px;padding-left:14px}
 .pfx:focus-within{outline:2px solid #0B3954}
 .pfx>span{font-size:var(--f16);font-weight:600;color:#5E5E5E;flex:none}
@@ -695,3 +695,7 @@ select.inp{min-height:48px}
 .btn::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--hov);transform:scaleX(0);transform-origin:center;transition:transform .32s cubic-bezier(.3,.7,.2,1);z-index:-1;pointer-events:none}
 @media(hover:hover){.btn:hover::before{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.btn::before{transition:none}}
+/* profile sections: clear space between the section title and its first field */
+.sech{margin-bottom:24px}
+#p_goals>p.xs,.card>h2+p.xs{margin-bottom:12px!important}
+#p_goals .goalopt:first-of-type,.card>h2+p.xs+.goalopt{padding-top:16px}
