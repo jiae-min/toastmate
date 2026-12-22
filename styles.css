@@ -612,3 +612,25 @@ select.inp{min-height:48px}
 .hasind>button{position:relative;z-index:1;transition:color .2s}
 .hasind>button.on{background:transparent!important;box-shadow:none!important}
 @media(prefers-reduced-motion:reduce){.seg-ind{transition:none}}
+/* ===== motion ===== */
+@keyframes tm-fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes tm-fade{from{opacity:0}to{opacity:1}}
+@keyframes tm-sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes tm-pop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes tm-toast{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes tm-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* page change: cards rise in, one after another */
+.pgin .card{animation:tm-fade-up .32s cubic-bezier(.2,.7,.2,1) both}
+.pgin .card:nth-of-type(2){animation-delay:.03s}.pgin .card:nth-of-type(3){animation-delay:.06s}.pgin .card:nth-of-type(4){animation-delay:.09s}.pgin .card:nth-of-type(n+5){animation-delay:.12s}
+.pgin .bar i{transform-origin:left;animation:tm-grow .7s .15s cubic-bezier(.2,.7,.2,1) both}
+/* bottom sheet / dialog, dropdown, toast */
+.overlay.enter{animation:tm-fade .2s ease-out both}
+.overlay.enter>.sheet{animation:tm-sheet .28s cubic-bezier(.2,.8,.2,1) both}
+.ddlist.enter{animation:tm-pop .16s ease-out both;transform-origin:top right}
+.toast.enter{animation:tm-toast .22s ease-out both}
+/* press feedback */
+.btn,.ibtn,.chip,.slot,.lchk,.ddbox,.hlink,.dclear{transition:transform .12s ease,background-color .15s ease,color .15s ease}
+.btn:active,.ibtn:active,.chip:active,.slot:active,.lchk:active,.ddbox:active{transform:scale(.97)}
+/* list rows and calendar days respond to hover on desktop */
+@media(hover:hover){.cal .d{transition:background-color .15s}.ddlist button{transition:background-color .12s}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

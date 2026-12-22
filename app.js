@@ -490,9 +490,14 @@ function render() {
   if (ae && $app.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.dataset.live) { S.pendingRender = true; return; }
   S.pendingRender = false;
   const sy = window.scrollY, segPrev = S.view === S._lastView ? segSnapshot() : {};
+  if (S.view === S._lastView && S.sub === S._lastSub) $app.classList.remove('pgin'); // re-render on the same page: no entrance replay
   $app.innerHTML = page();
-  if (S.view === S._lastView && S.sub === S._lastSub) window.scrollTo(0, sy); else window.scrollTo(0, 0);
+  const samePage = S.view === S._lastView && S.sub === S._lastSub;
+  if (samePage) window.scrollTo(0, sy); else window.scrollTo(0, 0);
   segAnimate(segPrev);
+  // entrance animations only when something newly appears, not on every re-render
+  if (!samePage) { $app.classList.remove('pgin'); void $app.offsetWidth; $app.classList.add('pgin'); }
+  for (const [sel, flag] of [['.overlay', '_hadSheet'], ['.toast', '_hadToast'], ['.ddlist', '_hadDD']]) { const el = $app.querySelector(sel); if (el && !S[flag]) el.classList.add('enter'); S[flag] = !!el; }
   S._lastView = S.view; S._lastSub = S.sub;
   syncUrl();
   afterRender();
