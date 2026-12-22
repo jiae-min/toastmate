@@ -654,3 +654,10 @@ select.inp{min-height:48px}
 .ddarow #divseg button{padding:0 2px}
 .fmtgrp{margin-top:16px}
 .hidden{display:none!important}
+/* meetings: show-scope filter next to Add */
+.calfilter .ddbox.sm{min-height:36px;min-width:0;padding:0 10px 0 14px;gap:6px;background:#F8F6F7;border-radius:999px;font-size:var(--f14)}
+.calfilter .ddlist{z-index:31}
+.calfilter{flex:none}
+.calfilter .ddbox.sm .ell{overflow:visible}
+@media(max-width:599px){.calfilter .ddbox.sm{padding:0 8px 0 10px}}
+@media(max-width:599px){.calwrap{flex-wrap:wrap;row-gap:8px}.calwrap>.grow{flex-basis:100%;height:0}.calwrap>.grow+*{margin-left:auto}}
