@@ -605,3 +605,10 @@ select.inp{min-height:48px}
 /* rectangular segment (Chair): inner choice follows the outer corner (16 outer - 4 padding = 12) */
 .seg.rect{border-radius:16px}
 .seg.rect button{border-radius:12px}
+/* segment animation */
+.seg,.segs{position:relative}
+.seg-ind{position:absolute;left:0;top:0;z-index:0;pointer-events:none;transition:transform .28s cubic-bezier(.3,.7,.2,1),width .28s cubic-bezier(.3,.7,.2,1),height .28s cubic-bezier(.3,.7,.2,1)}
+.seg-ind.still{transition:none}
+.hasind>button{position:relative;z-index:1;transition:color .2s}
+.hasind>button.on{background:transparent!important;box-shadow:none!important}
+@media(prefers-reduced-motion:reduce){.seg-ind{transition:none}}

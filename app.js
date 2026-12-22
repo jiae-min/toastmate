@@ -461,13 +461,38 @@ function myRecords() { // finalized meetings, one entry per role held
 /* ================= render plumbing ================= */
 let renderTimer = null;
 function scheduleRender() { if (renderTimer) return; renderTimer = setTimeout(() => { renderTimer = null; render(); }, 16); }
+/* ===== segment animation: a sliding "selected" pill. The page is re-rendered on each click, so the last position is
+   remembered by segment key and the new pill starts there, then slides to the new choice. ===== */
+const SEG_SEL = '.seg,.segs';
+function segKeyOf(el, idx) { const b = el.querySelector('button'); return (el.id || (b && (b.dataset.act || '')) || 'seg') + ':' + (b && b.dataset.k || '') + ':' + idx; }
+function segKeys() { const count = {}; return [...$app.querySelectorAll(SEG_SEL)].map(el => { const base = segKeyOf(el, ''); count[base] = (count[base] || 0) + 1; return [el, base + count[base]]; }); }
+function segRect(b) { return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }; }
+function segSnapshot() { const m = {}; for (const [el, k] of segKeys()) { const on = el.querySelector(':scope > button.on'); if (on) m[k] = segRect(on); } return m; }
+function segPlace(ind, r) { ind.style.transform = `translate(${r.x}px, ${r.y}px)`; ind.style.width = r.w + 'px'; ind.style.height = r.h + 'px'; }
+function segSync(el, from) {
+  const on = el.querySelector(':scope > button.on'); let ind = el.querySelector(':scope > .seg-ind');
+  if (!on) { if (ind) ind.remove(); el.classList.remove('hasind'); return; }
+  const to = segRect(on);
+  if (from === 'keep' && ind) { segPlace(ind, to); return; }
+  if (!ind) { const cs = getComputedStyle(on); ind = document.createElement('span'); ind.className = 'seg-ind'; ind.setAttribute('aria-hidden', 'true'); ind.style.borderRadius = cs.borderTopLeftRadius; ind.style.background = cs.backgroundColor; el.prepend(ind); }
+  el.classList.add('hasind');
+  const start = from && from !== 'keep' ? from : to;
+  ind.classList.add('still'); segPlace(ind, start); void ind.offsetWidth; ind.classList.remove('still');
+  if (start !== to) requestAnimationFrame(() => segPlace(ind, to));
+}
+function segAnimate(prev) { for (const [el, k] of segKeys()) segSync(el, prev[k]); }
+// segments that switch without a re-render (class change only) slide from where the pill is now
+new MutationObserver(list => { const seen = new Set(); for (const m of list) { const t = m.target; if (t.tagName !== 'BUTTON') continue; const el = t.parentElement; if (el && el.matches(SEG_SEL) && !seen.has(el)) { seen.add(el); segSync(el, 'keep'); } } })
+  .observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+window.addEventListener('resize', () => { for (const [el] of segKeys()) { const ind = el.querySelector(':scope > .seg-ind'); const on = el.querySelector(':scope > button.on'); if (ind && on) { ind.classList.add('still'); segPlace(ind, segRect(on)); void ind.offsetWidth; ind.classList.remove('still'); } } });
 function render() {
   const ae = document.activeElement;
   if (ae && $app.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.dataset.live) { S.pendingRender = true; return; }
   S.pendingRender = false;
-  const sy = window.scrollY;
+  const sy = window.scrollY, segPrev = S.view === S._lastView ? segSnapshot() : {};
   $app.innerHTML = page();
   if (S.view === S._lastView && S.sub === S._lastSub) window.scrollTo(0, sy); else window.scrollTo(0, 0);
+  segAnimate(segPrev);
   S._lastView = S.view; S._lastSub = S.sub;
   syncUrl();
   afterRender();
