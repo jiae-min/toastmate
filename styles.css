@@ -646,3 +646,11 @@ select.inp{min-height:48px}
 .goalttl{font-size:var(--f14);font-weight:600;color:#0C0C0C}
 .psave{margin:4px 12px 12px}
 @media(max-width:899px){.psave{margin:4px 16px 12px}}
+/* club settings: District, Division, Area on one row */
+.ddarow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:8px;align-items:end;margin-bottom:12px}
+.ddarow>.f,.ddarow>label.f{margin-bottom:0}
+.ddarow>div.f>div:first-child{margin-bottom:8px}
+.ddarow #divseg{min-height:48px}
+.ddarow #divseg button{padding:0 2px}
+.fmtgrp{margin-top:16px}
+.hidden{display:none!important}
