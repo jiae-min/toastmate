@@ -664,10 +664,6 @@ select.inp{min-height:48px}
 /* ===== hover (mouse only) ===== */
 @media(hover:hover){
  .btn{transition:transform .12s ease,background-color .18s ease,color .18s ease,box-shadow .18s ease}
- .btn:hover{background:#082a3e}
- .btn.sec:hover{background:#EBEBEB;color:#0C0C0C}
- .btn.tint:hover{background:#BFD7EA;color:#0B3954}
- .btn.red:hover{background:#6E0601;color:#fff}
  .ibtn{transition:background-color .18s ease,color .18s ease}
  .ibtn:hover{background:#EBEBEB;color:#0C0C0C}
  .hlink{transition:color .18s ease}
@@ -693,3 +689,9 @@ select.inp{min-height:48px}
 /* underlined links: the line is drawn as a background so it can run out to the right and come back from the left */
 .hlink{text-decoration:none;padding-bottom:2px;background:linear-gradient(currentColor,currentColor) no-repeat 0 100%/100% 1.5px}
 @keyframes tm-uline{0%{background-position:100% 100%;background-size:100% 1.5px}45%{background-position:100% 100%;background-size:0 1.5px}55%{background-position:0 100%;background-size:0 1.5px}100%{background-position:0 100%;background-size:100% 1.5px}}
+/* buttons: on hover the darker colour spreads from the centre to both ends */
+.btn{position:relative;isolation:isolate;--hov:#082a3e}
+.btn.sec{--hov:#EBEBEB}.btn.tint{--hov:#BFD7EA}.btn.red{--hov:#6E0601}
+.btn::before{content:'';position:absolute;inset:0;border-radius:inherit;background:var(--hov);transform:scaleX(0);transform-origin:center;transition:transform .32s cubic-bezier(.3,.7,.2,1);z-index:-1;pointer-events:none}
+@media(hover:hover){.btn:hover::before{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.btn::before{transition:none}}
