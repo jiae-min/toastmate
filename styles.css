@@ -661,3 +661,32 @@ select.inp{min-height:48px}
 .calfilter .ddbox.sm .ell{overflow:visible}
 @media(max-width:599px){.calfilter .ddbox.sm{padding:0 8px 0 10px}}
 @media(max-width:599px){.calwrap{flex-wrap:wrap;row-gap:8px}.calwrap>.grow{flex-basis:100%;height:0}.calwrap>.grow+*{margin-left:auto}}
+/* ===== hover (mouse only) ===== */
+@media(hover:hover){
+ .btn{transition:transform .12s ease,background-color .18s ease,color .18s ease,box-shadow .18s ease}
+ .btn:hover{background:#082a3e}
+ .btn.sec:hover{background:#EBEBEB;color:#0C0C0C}
+ .btn.tint:hover{background:#BFD7EA;color:#0B3954}
+ .btn.red:hover{background:#6E0601;color:#fff}
+ .ibtn{transition:background-color .18s ease,color .18s ease}
+ .ibtn:hover{background:#EBEBEB;color:#0C0C0C}
+ .hlink{transition:color .18s ease,text-decoration-color .18s ease;text-decoration-color:currentColor}
+ .hlink:hover{color:#0B3954;text-decoration-color:#0B3954;text-underline-offset:6px}
+ .seg button:not(.on),.segs button:not(.on){transition:color .18s ease,background-color .18s ease}
+ .seg button:not(.on):hover,.segs button:not(.on):hover{color:#0C0C0C}
+ .slot{transition:background-color .18s ease,border-color .18s ease}
+ .slot:not(.mine):hover{background:#EBEBEB}
+ .slot.empty:hover{background:#F8F6F7}
+ .slot.mine:hover{background:#6E0601}
+ .lchk:not(.on):hover{background:#EBEBEB}
+ .chip:hover{filter:brightness(.96)}
+ .nav a{transition:background-color .18s ease,color .18s ease}
+ .side a:not(.on),.side .me:not(.on){transition:background-color .18s ease,color .18s ease}
+ .side a:not(.on):hover,.side .me:not(.on):hover{background:#EFEDEE;color:#0C0C0C}
+ .nav a:not(.on):hover{color:#0C0C0C}
+ .list>.li[data-act],.list>button.li,.mrow[data-act]{transition:background-color .18s ease}
+ .list>.li[data-act]:hover,.list>button.li:hover{background:#F8F6F7}
+ .ddbox{transition:background-color .18s ease}.ddbox:hover{background:#F2F0F1}
+ .cal .d[data-act]:hover{background:#F8F6F7}
+ a.lnk,.about .lnk{transition:background-color .18s ease}
+}
