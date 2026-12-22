@@ -641,3 +641,8 @@ select.inp{min-height:48px}
 .evgrp .two label.f{margin-bottom:8px}
 .evgrp>:last-child,.evgrp .two:last-child label.f{margin-bottom:0}
 .evhead{font-weight:600;color:#0C0C0C;margin-bottom:8px}
+/* profile split into sections */
+.pbasic .pgroup:last-child{margin-bottom:0}
+.goalttl{font-size:var(--f14);font-weight:600;color:#0C0C0C}
+.psave{margin:4px 12px 12px}
+@media(max-width:899px){.psave{margin:4px 16px 12px}}
