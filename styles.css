@@ -634,3 +634,10 @@ select.inp{min-height:48px}
 /* list rows and calendar days respond to hover on desktop */
 @media(hover:hover){.cal .d{transition:background-color .15s}.ddlist button{transition:background-color .12s}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* add-event sheet: pairs sit close, groups are apart */
+.evgrp{margin-bottom:24px}
+.evgrp label.f{margin-bottom:8px}
+.evgrp .two{gap:8px 12px}
+.evgrp .two label.f{margin-bottom:8px}
+.evgrp>:last-child,.evgrp .two:last-child label.f{margin-bottom:0}
+.evhead{font-weight:600;color:#0C0C0C;margin-bottom:8px}
