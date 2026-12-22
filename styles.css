@@ -701,3 +701,6 @@ select.inp{min-height:48px}
 #p_goals .goalopt:first-of-type,.card>h2+p.xs+.goalopt{padding-top:16px}
 .reqnote{margin:12px 0 0;text-align:right}
 .about .aboutop{justify-content:flex-end}
+/* button hover: spreads in from the centre, fades out when the pointer leaves */
+.btn::before{opacity:0;transition:opacity .25s ease,transform 0s linear .25s}
+@media(hover:hover){.btn:hover::before{opacity:1;transform:scaleX(1);transition:transform .32s cubic-bezier(.3,.7,.2,1),opacity 0s}}
