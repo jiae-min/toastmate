@@ -558,3 +558,7 @@ html{scrollbar-gutter:stable}
 @media(min-width:1200px){.homegrid .pathnext{display:block}}
 .ghint-s{display:none}
 @media(max-width:599px){.ghint-l{display:none}.ghint-s{display:inline}}
+.about .aboutop{display:flex;align-items:center;gap:8px}
+.about .lnk{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;flex:none}
+.about .lnk:hover{background:#F8F6F7}
+.about .lnk img{width:20px;height:20px;border-radius:4px;display:block}
