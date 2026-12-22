@@ -670,8 +670,8 @@ select.inp{min-height:48px}
  .btn.red:hover{background:#6E0601;color:#fff}
  .ibtn{transition:background-color .18s ease,color .18s ease}
  .ibtn:hover{background:#EBEBEB;color:#0C0C0C}
- .hlink{transition:color .18s ease,text-decoration-color .18s ease;text-decoration-color:currentColor}
- .hlink:hover{color:#0B3954;text-decoration-color:#0B3954;text-underline-offset:6px}
+ .hlink{transition:color .18s ease}
+ .hlink:hover{color:#0B3954;animation:tm-uline .55s cubic-bezier(.4,0,.2,1)}
  .seg button:not(.on),.segs button:not(.on){transition:color .18s ease,background-color .18s ease}
  .seg button:not(.on):hover,.segs button:not(.on):hover{color:#0C0C0C}
  .slot{transition:background-color .18s ease,border-color .18s ease}
@@ -690,3 +690,6 @@ select.inp{min-height:48px}
  .cal .d[data-act]:hover{background:#F8F6F7}
  a.lnk,.about .lnk{transition:background-color .18s ease}
 }
+/* underlined links: the line is drawn as a background so it can run out to the right and come back from the left */
+.hlink{text-decoration:none;padding-bottom:2px;background:linear-gradient(currentColor,currentColor) no-repeat 0 100%/100% 1.5px}
+@keyframes tm-uline{0%{background-position:100% 100%;background-size:100% 1.5px}45%{background-position:100% 100%;background-size:0 1.5px}55%{background-position:0 100%;background-size:0 1.5px}100%{background-position:0 100%;background-size:100% 1.5px}}
