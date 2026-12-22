@@ -562,3 +562,36 @@ html{scrollbar-gutter:stable}
 .about .lnk{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:999px;flex:none}
 .about .lnk:hover{background:#F8F6F7}
 .about .lnk img{width:20px;height:20px;border-radius:4px;display:block}
+
+/* ===== spacing pass (2026-12-22): W3C line height 1.5+, 44px hit areas (Apple) / 48dp (Material), 16px screen margins ===== */
+body{line-height:1.6}
+p,.small,.xs,.muted{line-height:1.5}
+h1,h2,h3{line-height:1.3}
+/* controls keep a compact text box; their height comes from min-height */
+button,.btn,.chip,.tag,.seg button,.segs button,.nav a,.slot,.lchk,.utabs button,.ddbox,.ddlist button,.inp{line-height:1.25}
+/* forms */
+label.f{margin-bottom:20px}
+.inp{min-height:48px}
+select.inp{min-height:48px}
+/* hit areas: visible size stays small, the tappable area is at least 44px */
+.ibtn{width:36px!important;height:36px!important;position:relative}
+.ibtn.tool{width:38px!important;height:38px!important}
+.ibtn::after,.dclear::after,.btn.sm::after,.spmv::after{content:'';position:absolute;inset:-4px}
+.dclear{position:relative;width:32px;height:32px}
+.btn.sm{position:relative}
+.spmv{position:relative}
+/* segments and lists */
+.seg button,.segs button{min-height:40px}
+.list>.li{min-height:56px}
+/* cards and screen margins */
+@media(max-width:899px){
+ .card{margin-left:16px;margin-right:16px}
+ .offbar2{padding-left:16px;padding-right:16px}
+ .sumyear{margin-right:16px}
+}
+@media(min-width:900px){
+ .card{padding:24px;margin-bottom:16px}
+}
+.seg button,.segs button{white-space:nowrap}
+.seg button{padding:0 6px}
+@media(max-width:899px){.slot{padding:8px 4px}.slot .sr{white-space:nowrap}}
