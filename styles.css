@@ -742,7 +742,7 @@ select.inp{min-height:48px}
 .mfdh{display:flex;align-items:center;font-weight:600;color:#0C0C0C}
 .mfdh .muted{font-weight:400;margin-left:6px}
 .mfopt .muted{font-weight:400}
-.sheet:has(.mfwide){max-width:960px}
+.sheet:has(.mfwide){max-width:880px}
 /* home district picker: flag first so numbers make sense anywhere */
 .dpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(min-width:900px){.dpick{grid-template-columns:repeat(5,minmax(0,1fr))}}
@@ -754,7 +754,7 @@ select.inp{min-height:48px}
 .mfopt{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 16px;border:0;border-radius:0;background:none;font:inherit;color:#0C0C0C;text-align:left;cursor:pointer}
 .mfopt.on{background:#EBEBEB}
 @media(hover:hover){.mfopt:not(.on):hover{background:#F8F6F7}.mflist .mfopt:not(.on):hover{background:#fff}}
-.mfcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;margin-top:16px}
+.mfcols{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;margin-top:16px}
 .mfch{padding:0 4px 8px;font-size:var(--f13);font-weight:600;color:#0C0C0C}
 .mfch .muted{font-weight:400}
 .mfcl{height:320px;overflow:auto;padding:0;border-radius:16px;background:#F8F6F7}
@@ -773,8 +773,6 @@ select.inp{min-height:48px}
 .dtile.on{background:#0B3954;color:#fff}
 .dtile.on .dctry{color:#BFD7EA}
 @media(hover:hover){.dtile:not(.on):hover{background:#EBEBEB}}
-.ddarow.ev3{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:900px){.ddarow.ev3{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:900px){.grab{display:none}} /* grab bar is a phone affordance */
 /* My clubs toggle in the filter: grey, light blue on hover, navy when on */
 .mfmine{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border:0;border-radius:999px;background:#F8F6F7;color:#0C0C0C;font:inherit;font-size:var(--f14);font-weight:600;cursor:pointer;transition:background .2s,color .2s}
