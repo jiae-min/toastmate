@@ -710,17 +710,9 @@ select.inp{min-height:48px}
 .mfbadge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#8D0801;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;box-sizing:border-box}
 .mfsec{margin-top:20px}
 .ev3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
-.mfsel{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border:1px solid #E2E2E2;border-radius:12px;background:#fff;color:#5E5E5E;font:inherit;text-align:left;cursor:pointer}
-.mfsel.has{color:#0C0C0C}
-.mfsel.open{border-color:#0B3954}
 .mfsum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mfcar{flex:none;font-size:12px;transition:transform .2s}
 .mfsel.open .mfcar{transform:rotate(180deg)}
-.mflist{margin-top:6px;border:1px solid #E2E2E2;border-radius:12px;background:#fff;max-height:240px;overflow:auto;padding:4px 0}
-.mfopt{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:0;background:none;font:inherit;color:#0C0C0C;text-align:left;cursor:pointer}
-.mfbox{flex:none;width:20px;height:20px;border:1.5px solid #BDBDBD;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
-.mfopt.on .mfbox{background:#0B3954;border-color:#0B3954}
-@media(hover:hover){.mfopt:hover{background:#F8F6F7}}
 .mffoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
 .mffoot .btn{width:100%;min-height:52px;justify-content:center}
 /* officer member card: roomier fields */
@@ -752,22 +744,33 @@ select.inp{min-height:48px}
 .mfdh .muted{font-weight:400;margin-left:6px}
 .mfopt .muted{font-weight:400}
 .sheet:has(.mfwide){max-width:880px}
-.mfcols{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin-top:16px;border:1px solid #E2E2E2;border-radius:16px;overflow:hidden}
-.mfcol+.mfcol{border-left:1px solid #E2E2E2}
-.mfch{padding:12px 16px;background:#F8F6F7;font-size:var(--f13);font-weight:600;color:#0C0C0C;border-bottom:1px solid #E2E2E2}
-.mfch .muted{font-weight:400}
-.mfcl{height:320px;overflow:auto;padding:4px 0}
-.mfopt.focus{background:#EEF4F9}
-.mfopt.focus::after{content:'›';margin-left:auto;color:#0B3954;font-size:18px}
-.mfpicked{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:36px}
-.mfchip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 12px;border:0;border-radius:999px;background:#BFD7EA;color:#0B3954;font:inherit;font-size:var(--f13);font-weight:600;cursor:pointer}
-.mfchip span{font-size:11px}
 /* home district picker: flag first so numbers make sense anywhere */
 .dpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(min-width:900px){.dpick{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.dtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:1.5px solid #E2E2E2;border-radius:14px;background:#fff;font:inherit;cursor:pointer;color:#0C0C0C}
+/* filter and district picker in the current style: no lines, grey fills, round checks */
+.mfsel{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px;border:0;border-radius:12px;background:#F8F6F7;color:#5E5E5E;font:inherit;text-align:left;cursor:pointer}
+.mfsel.has{color:#0C0C0C}
+.mflist{margin-top:6px;border-radius:12px;background:#F8F6F7;max-height:260px;overflow:auto;padding:6px}
+.mfdist .mfsel,.mfdist .mflist{background:#fff}
+.mfopt{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;font:inherit;color:#0C0C0C;text-align:left;cursor:pointer}
+.mfopt+.mfopt{margin-top:2px}
+.mfopt.on{background:#EBEBEB}
+@media(hover:hover){.mfopt:not(.on):hover{background:#F8F6F7}.mflist .mfopt:not(.on):hover{background:#fff}}
+.mfcols{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:12px;margin-top:16px}
+.mfch{padding:0 4px 8px;font-size:var(--f13);font-weight:600;color:#0C0C0C}
+.mfch .muted{font-weight:400}
+.mfcl{height:320px;overflow:auto;padding:6px;border-radius:16px;background:#F8F6F7}
+.mfcl .mfopt:not(.on):hover{background:#fff}
+.mfopt.focus::after{content:'›';margin-left:auto;color:#0C0C0C;font-size:18px}
+.mfpicked{margin-top:20px}
+.mfprow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mfchip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 12px;border:0;border-radius:999px;background:#F8F6F7;color:#0C0C0C;font:inherit;font-size:var(--f13);font-weight:600;cursor:pointer}
+.mfchip span{font-size:11px;color:#5E5E5E}
+@media(hover:hover){.mfchip:hover{background:#EBEBEB}}
+.dtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:0;border-radius:16px;background:#F8F6F7;font:inherit;cursor:pointer;color:#0C0C0C}
 .dtile .dflag{font-size:26px;line-height:1.2}
 .dtile .dname{font-size:var(--f13);font-weight:600;white-space:nowrap}
 .dtile .dctry{font-size:var(--f12);color:#5E5E5E}
-.dtile.on{border-color:#0B3954;background:#EEF4F9}
-@media(hover:hover){.dtile:not(.on):hover{border-color:#BFD7EA}}
+.dtile.on{background:#0B3954;color:#fff}
+.dtile.on .dctry{color:#BFD7EA}
+@media(hover:hover){.dtile:not(.on):hover{background:#EBEBEB}}
