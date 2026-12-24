@@ -812,3 +812,21 @@ select.inp{min-height:48px}
 .dpdates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .dpdates .f{margin:0}
 .dtile .dtname,.dtile .dctry{line-height:1.25}.dtile{gap:0}
+/* two-column pages: vertical gap between boxes equals the 12px column gap */
+@media(min-width:900px){.homegrid .card,.mgrid .card{margin-bottom:12px}}
+@media(min-width:1200px){.sumgrid .card{margin-bottom:12px}}
+/* optical correction: headings carry their own line-height above the cap, so the top padding is 4px less than the sides */
+.card{padding-top:16px}
+@media(min-width:900px){.card{padding-top:20px}.sheet{padding-top:24px}}
+.card.foldable>.fhead .fbtn{margin:-6px 0}
+/* home: next Pathways step text sits 1px lower to line up with its circle */
+.pathnext .pwtext>b{position:relative;top:1px}
+/* calendar: fixed-width month title so the arrows never move */
+.calttl{padding:0 4px;white-space:nowrap;text-align:center;width:7.2em;flex:none}
+.calttl.en{width:8.6em}
+/* this month list: weekday in the same colour as the date */
+.dcol .dwd{color:inherit}
+/* profile cards: field labels styled like the role headings */
+.pcard .plab{display:block;font-size:var(--f14);font-weight:600;color:#0C0C0C}
+.pcard label.f>.plab{margin-bottom:0}
+.pcard.foldable>.fbody{padding-top:24px}
