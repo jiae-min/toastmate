@@ -496,7 +496,7 @@ function segAnimate(prev) { for (const [el, k] of segKeys()) segSync(el, prev[k]
 new MutationObserver(list => { const seen = new Set(); for (const m of list) { const t = m.target; if (t.tagName !== 'BUTTON') continue; const el = t.parentElement; if (el && el.matches(SEG_SEL) && !seen.has(el)) { seen.add(el); segSync(el, 'keep'); } } })
   .observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
 window.addEventListener('resize', () => { for (const [el] of segKeys()) { const ind = el.querySelector(':scope > .seg-ind'); const on = el.querySelector(':scope > button.on'); if (ind && on) { ind.classList.add('still'); segPlace(ind, segRect(on)); void ind.offsetWidth; ind.classList.remove('still'); } } });
-/* role mix: the box appears when it scrolls into view, the two shapes grow about 5 s later */
+/* role mix: the box appears when it scrolls into view; 1-6 grows 0.02 s later, 7-12 0.4 s after that */
 const rmIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) { if (!e.isIntersecting) continue; const el = e.target; el.classList.add('inview'); if (S._rmSeen) S._rmSeen.k.add(el.dataset.rmkey); rmIO.unobserve(el); } }, { threshold: 0.35 }) : null;
 function rmObserve() { if (rmIO) rmIO.disconnect(); for (const el of $app.querySelectorAll('.rmwait:not(.inview)')) { if (rmIO) rmIO.observe(el); else el.classList.add('inview'); } }
 function render() {
@@ -855,7 +855,7 @@ function roleMixCard(home, all, bare, key) {
   const seen = S._rmSeen && S._rmSeen.v === S.view + '/' + (S.sub || '') ? S._rmSeen : (S._rmSeen = { v: S.view + '/' + (S.sub || ''), k: new Set() });
   const akey = (home ? 'h' : bare ? 'm' : 's') + ':' + (key || 'me') + ':' + (S.year || '');
   const anim = !seen.k.has(akey); // marked as seen once it scrolls into view (afterRender)
-  const gp = (html, i) => `<g class="${anim ? 'rgrow' : ''}" style="transform-origin:${cx}px ${cy}px;animation-delay:${(5 + i * 0.18).toFixed(2)}s">${html}</g>`;
+  const gp = (html, i) => `<g class="${anim ? 'rgrow' : ''}" style="transform-origin:${cx}px ${cy}px;animation-delay:${(0.02 + i * 0.4).toFixed(2)}s">${html}</g>`;
   g += gp(poly(h1, 'rgba(127,151,172,.45)', 'none'), 0) + gp(poly(h2, 'rgba(141,8,1,.32)', 'none'), 1); // previous half: light navy, current half: red, no outlines
   const q = {}; RADAR_TYPES.forEach(t => { q[t] = [0, 0, 0, 0]; }); for (const r of rec) if (q[r.type]) q[r.type][Math.floor((Number(r.date.slice(5, 7)) - 1) / 3)]++;
   RADAR_TYPES.forEach((t, i) => { const [x, y] = pt(i, 1); const [lx, ly] = pt(i, 1.2); const tip = `${T(RL[t][0], RL[t][1]).replace('\n', ' ')}|${T('총', 'Total')} ${q[t].reduce((a, b) => a + b, 0)}|${q[t].map((v, j) => `Q${j + 1} ${v}`).join(',')}`; g += `<g class="rtip" data-tip="${esc(tip)}" style="cursor:pointer"><line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="transparent" stroke-width="22"/><circle cx="${lx}" cy="${ly}" r="26" fill="transparent"/></g>`; });
