@@ -811,3 +811,4 @@ select.inp{min-height:48px}
 .dprow .inp{background:#fff}
 .dpdates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .dpdates .f{margin:0}
+.dtile .dtname,.dtile .dctry{line-height:1.25}.dtile{gap:0}
