@@ -766,9 +766,9 @@ select.inp{min-height:48px}
 .mfchip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 12px;border:0;border-radius:999px;background:#F8F6F7;color:#0C0C0C;font:inherit;font-size:var(--f13);font-weight:600;cursor:pointer}
 .mfchip span{font-size:11px;color:#5E5E5E}
 @media(hover:hover){.mfchip:hover{background:#EBEBEB}}
-.dtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:0;border-radius:16px;background:#F8F6F7;font:inherit;cursor:pointer;color:#0C0C0C}
+.dtile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:14px;border:0;border-radius:16px;background:#F8F6F7;font:inherit;cursor:pointer;color:#0C0C0C}
 .dtile .dflag{font-size:26px;line-height:1.2}
-.dtile .dname{font-size:var(--f13);font-weight:600;white-space:nowrap}
+.dtile .dtname{font-size:var(--f13);font-weight:600;white-space:nowrap}
 .dtile .dctry{font-size:var(--f12);color:#5E5E5E}
 .dtile.on{background:#0B3954;color:#fff}
 .dtile.on .dctry{color:#BFD7EA}
@@ -803,3 +803,11 @@ select.inp{min-height:48px}
 ::-webkit-scrollbar-corner{background:transparent}
 @media(min-width:900px){.ghead .ibtn{margin:-6px 0}} /* goals header: the edit button no longer pads the top beyond the card's 24px */
 @media(min-width:900px){.sheet{padding-top:28px}} /* no grab bar on PC: top padding matches the bottom */
+/* sidebar profile: name and role sit close together */
+.side .me .grow>b,.side .me .grow>span{line-height:1.3}
+.side .me .grow>span{display:block;margin-top:2px}
+/* completed paths */
+.dprow{padding:12px;border-radius:16px;background:#F8F6F7;margin-bottom:10px}
+.dprow .inp{background:#fff}
+.dpdates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.dpdates .f{margin:0}
