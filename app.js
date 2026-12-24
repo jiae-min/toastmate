@@ -383,7 +383,22 @@ const DIST_LIST = [['93', '🇰🇷', '한국', 'Korea'], ['76', '🇯🇵', '�
 const distRow = x => DIST_LIST.find(r => r[0] === String(x));
 const distFlag = x => (distRow(x) || [])[1] || '';
 const distCountry = x => { const r = distRow(x); return r ? T(r[2], r[3]) : ''; };
-const KNOWN_DIVS = { '93': ['A', 'B', 'C', 'D'] };
+/* official divisions and areas, 2026-27 program year (Toastmasters club performance dashboard, as of Dec 2026).
+   "A:4" means areas 1-4; a list gives exact area numbers. Districts realign every July, so refresh this each year. */
+const TM_GEO_SRC = {
+  '93': 'A:11,12,13,14|B:21,22,23,24|C:51,61,71,81|D:31,32,33,34',
+  '76': 'A:4|B:4|C:5|D:8|E:7|F:7|G:6',
+  '80': 'C:5|J:5|L:6|M:5|N:5|P:5|T:5|V:6|Y:4',
+  '67': 'A:4|B:4|C:4|D:4|E:4|F:5|G:5|H:4|I:4',
+  '85': 'K:4|L:4|N:4|O:5|P:4|Q:4|R:5',
+  '88': 'A:4|B:4|C:4|D:4|E:5|F:4|G:4|H:6|K:4',
+  '89': 'G:4|H:4|K:4|O:4|R:4|W:4|Z:4',
+  '118': 'A:6|C:4|D:6|E:6|G:5|H:6|I:5|N:6|S:5',
+  '128': 'G:4|R:5|S:4|T:4|W:4|Y:4'
+};
+const TM_GEO = Object.fromEntries(Object.entries(TM_GEO_SRC).map(([d, src]) => [d, Object.fromEntries(src.split('|').map(part => { const [v, a] = part.split(':'); const list = a.includes(',') ? a.split(',').map(Number) : Array.from({ length: Number(a) }, (_, i) => i + 1); return [v, list]; }))]));
+/* an area is named by its division letter and number, e.g. A14, G1 */
+const areaCode = (v, a) => { a = String(a || '').trim().toUpperCase(); if (!a) return ''; if (/^[A-Z]/.test(a)) return a.replace(/^([A-Z])0*/, '$1'); const n = String(Number(a)) === 'NaN' ? a : String(Number(a)); return (v || '') + n; };
 const distOf = c => String((S.clubs[c] || {}).district || '93');
 const myDists = () => [...new Set([...myClubIds().map(distOf), ...(S.me && S.me.district ? [String(S.me.district)] : [])])];
 const evDays = e => { const out = [e.date]; if (e.endDate && e.endDate > e.date) { const d = parseD(e.date); for (let i = 0; i < 31; i++) { d.setDate(d.getDate() + 1); const k = ymd(d); if (k > e.endDate) break; out.push(k); } } return out; };
@@ -877,8 +892,8 @@ const mfOf = () => { const f = S.mf || (S.mf = { mine: true, d: [], v: [], r: []
 const mfAny = f => !!f.d.length;
 const mfCount = () => { const f = mfOf(); return f.d.length + f.v.length + f.r.length + f.a.length; };
 const mfIsDefault = () => { const f = mfOf(); return f.mine && !mfCount(); };
-const geoOfClub = c => { const cl = S.clubs[c] || {}; return { d: String(cl.district || '93'), v: String(cl.division || '').toUpperCase(), r: String(cl.region || ''), a: String(cl.area || '') }; };
-const geoOfEvent = e => ({ d: String(e.district || '93'), v: String(e.division || '').toUpperCase(), r: String(e.region || ''), a: String(e.area || '') });
+const geoOfClub = c => { const cl = S.clubs[c] || {}; const v = String(cl.division || '').toUpperCase(); return { d: String(cl.district || '93'), v, r: String(cl.region || ''), a: areaCode(v, cl.area) }; };
+const geoOfEvent = e => { const v = String(e.division || '').toUpperCase(); return { d: String(e.district || '93'), v, r: String(e.region || ''), a: areaCode(v, e.area) }; };
 /* each district is filtered on its own: no divisions / areas picked for it means the whole district */
 const mfIn = (list, d) => list.filter(x => x.split('|')[0] === d);
 function geoPass(g, f) {
@@ -890,9 +905,9 @@ function mfEvent(e) { const f = mfOf(), g = geoOfEvent(e); if (f.mine && myDists
 function mfMeeting(m) { const f = mfOf(); if (f.mine || !mfAny(f)) return true; return geoPass(geoOfClub(m.club), f); }
 const mfGeos = () => [...myClubIds().map(geoOfClub), ...Object.values(S.events).map(geoOfEvent)];
 const natSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
-function mfDivs(d) { return [...new Set([...(KNOWN_DIVS[d] || []), ...mfGeos().filter(g => g.d === d && g.v).map(g => g.v)])].sort(natSort).map(v => d + '|' + v); }
+function mfDivs(d) { return [...new Set([...Object.keys(TM_GEO[d] || {}), ...mfGeos().filter(g => g.d === d && g.v).map(g => g.v)])].sort(natSort).map(v => d + '|' + v); }
 function mfRegions(d) { const vs = mfIn(mfOf().v, d); return [...new Set(mfGeos().filter(g => g.d === d && g.r && (!vs.length || vs.includes(d + '|' + g.v))).map(g => g.r))].sort(natSort).map(r => d + '|' + r); }
-function mfAreas(d) { const f = mfOf(), vs = mfIn(f.v, d); return [...new Set(mfGeos().filter(g => g.d === d && g.a && (!vs.length || vs.includes(d + '|' + g.v))).map(g => g.a))].sort(natSort).map(a => d + '|' + a); }
+function mfAreas(d) { const f = mfOf(), vs = mfIn(f.v, d), okV = v => !vs.length || vs.includes(d + '|' + v); const official = Object.entries(TM_GEO[d] || {}).filter(([v]) => okV(v)).flatMap(([v, l]) => l.map(n => v + n)); return [...new Set([...official, ...mfGeos().filter(g => g.d === d && g.a && okV(g.v)).map(g => g.a)])].sort(natSort).map(a => d + '|' + a); }
 function mfPrune() { const f = mfOf(); f.v = f.v.filter(x => f.d.includes(x.split('|')[0])); f.r = f.r.filter(x => f.d.includes(x.split('|')[0]) && mfRegions(x.split('|')[0]).includes(x)); f.a = f.a.filter(x => f.d.includes(x.split('|')[0]) && mfAreas(x.split('|')[0]).includes(x)); if (S._mfFocus && !DIST_LIST.some(r => r[0] === S._mfFocus)) S._mfFocus = null; }
 const distLabelFull = d => `District ${d} ${distCountry(d)}`.trim();
 function meetingFilterSheet() {
