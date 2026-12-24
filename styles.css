@@ -749,7 +749,7 @@ select.inp{min-height:48px}
 /* filter and district picker in the current style: no lines, grey fills, round checks */
 .mfsel{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 16px;border:0;border-radius:12px;background:#F8F6F7;color:#5E5E5E;font:inherit;text-align:left;cursor:pointer}
 .mfsel.has{color:#0C0C0C}
-.mflist{margin-top:6px;border-radius:12px;background:#F8F6F7;max-height:260px;overflow:auto;padding:6px 0}
+.mflist{margin-top:6px;border-radius:12px;background:#F8F6F7;max-height:260px;overflow:auto;padding:0}
 .mfdist .mfsel,.mfdist .mflist{background:#fff}
 .mfopt{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 16px;border:0;border-radius:0;background:none;font:inherit;color:#0C0C0C;text-align:left;cursor:pointer}
 .mfopt.on{background:#EBEBEB}
@@ -757,7 +757,7 @@ select.inp{min-height:48px}
 .mfcols{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:12px;margin-top:16px}
 .mfch{padding:0 4px 8px;font-size:var(--f13);font-weight:600;color:#0C0C0C}
 .mfch .muted{font-weight:400}
-.mfcl{height:320px;overflow:auto;padding:6px 0;border-radius:16px;background:#F8F6F7}
+.mfcl{height:320px;overflow:auto;padding:0;border-radius:16px;background:#F8F6F7}
 .mfcl .mfopt:not(.on):hover{background:#fff}
 .mfopt.focus::after{content:'›';margin-left:auto;color:#0C0C0C;font-size:18px}
 .mfpicked{margin-top:20px}
@@ -775,3 +775,4 @@ select.inp{min-height:48px}
 @media(hover:hover){.dtile:not(.on):hover{background:#EBEBEB}}
 .ddarow.ev3{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(min-width:900px){.ddarow.ev3{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:900px){.grab{display:none}} /* grab bar is a phone affordance */
