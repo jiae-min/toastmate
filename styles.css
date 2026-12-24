@@ -552,7 +552,7 @@ b,strong{font-weight:600}
  .hnhead:has(.seg) + .hnextgrid .hinfo{justify-content:flex-end}
 }
 /* stable page width when switching tabs: keep room for the scrollbar */
-html{scrollbar-gutter:stable}
+@media(min-width:900px){html{scrollbar-gutter:stable}} /* PC only: phones have overlay scrollbars, and the reserved strip pushed popups off centre */
 /* home: Pathways next step fills the left column, wide screens only */
 .pathnext{display:none}
 @media(min-width:1200px){.homegrid .pathnext{display:block}}
@@ -711,8 +711,7 @@ select.inp{min-height:48px}
 .mfsec{margin-top:20px}
 .ev3{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:8px}
 .mfsum{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mfcar{flex:none;font-size:12px;transition:transform .2s}
-.mfsel.open .mfcar{transform:rotate(180deg)}
+.mfcar{flex:none;color:#0B3954}
 .mffoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
 .mffoot .btn{width:100%;min-height:52px;justify-content:center}
 /* officer member card: roomier fields */
