@@ -863,10 +863,13 @@ const geoPass = (g, f) => (!f.d.length || f.d.includes(g.d)) && (!f.v.length || 
 function mfEvent(e) { const f = mfOf(), g = geoOfEvent(e); if (f.mine && myDists().includes(g.d)) return true; if (mfAny(f)) return geoPass(g, f); return !f.mine; }
 function mfMeeting(m) { const f = mfOf(); if (f.mine || !mfAny(f)) return true; return geoPass(geoOfClub(m.club), f); }
 /* options cascade: divisions follow the chosen districts, areas follow the chosen districts and divisions */
+/* districts offered in the filter: Korea, Japan, China, Taiwan */
+const MF_DISTRICTS = [['93', '한국', 'Korea'], ['76', '일본', 'Japan'], ['85', '중국', 'China'], ['88', '중국', 'China'], ['89', '중국', 'China'], ['118', '중국', 'China'], ['128', '중국', 'China'], ['67', '대만', 'Taiwan']];
+const mfDistName = x => { const r = MF_DISTRICTS.find(r => r[0] === x); return r ? T(r[1], r[2]) : ''; };
 function mfOptions() {
   const f = mfOf(), geos = [...myClubIds().map(geoOfClub), ...Object.values(S.events).map(geoOfEvent)];
   const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true });
-  const d = [...new Set(['93', '76', ...geos.map(g => g.d)])].sort(nat);
+  const d = MF_DISTRICTS.map(r => r[0]);
   const inD = geos.filter(g => !f.d.length || f.d.includes(g.d));
   const v = [...new Set(inD.filter(g => g.v).map(g => g.d + '|' + g.v))].sort(nat);
   const inV = inD.filter(g => !f.v.length || f.v.includes(g.d + '|' + g.v));
@@ -877,7 +880,7 @@ function mfPrune() { const f = mfOf(); let o = mfOptions(); f.v = f.v.filter(x =
 function meetingFilterSheet() {
   const f = mfOf(), o = mfOptions();
   const multiD = new Set([...o.v, ...o.a].map(x => x.split('|')[0])).size > 1;
-  const lab = (k, x) => { if (k === 'd') return 'District ' + x; const [dd, val] = x.split('|'); return (multiD ? 'D' + dd + ' ' : '') + (k === 'v' ? T('디비전 ', 'Division ') : T('에어리어 ', 'Area ')) + val; };
+  const lab = (k, x) => { if (k === 'd') return 'District ' + x + ' ' + mfDistName(x); const [dd, val] = x.split('|'); return (multiD ? 'D' + dd + ' ' : '') + (k === 'v' ? T('디비전 ', 'Division ') : T('에어리어 ', 'Area ')) + val; };
   const short = (k, x) => { if (k === 'd') return 'D' + x; const [dd, val] = x.split('|'); return (multiD ? 'D' + dd + ' ' : '') + val; };
   const dd = (k, title) => {
     const open = S._mfOpen === k, sel = f[k];
