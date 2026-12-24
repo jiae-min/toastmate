@@ -865,55 +865,56 @@ function roleMixCard(home, all, bare, key) {
 /* ================= meetings (calendar) ================= */
 function homeCalendar() { S._calOnly = true; try { return vMeetings(); } finally { S._calOnly = false; } }
 /* meetings filter: "My clubs" plus any districts / divisions / areas, all multi-select */
-const mfOf = () => S.mf || (S.mf = { mine: true, d: [], v: [], a: [] });
+const mfOf = () => { const f = S.mf || (S.mf = { mine: true, d: [], v: [], r: [], a: [] }); if (!f.r) f.r = []; return f; };
 const mfAny = f => !!f.d.length;
-const mfCount = () => { const f = mfOf(); return (f.mine ? 0 : 1) + f.d.length + f.v.length + f.a.length; };
-const geoOfClub = c => { const cl = S.clubs[c] || {}; return { d: String(cl.district || '93'), v: String(cl.division || '').toUpperCase(), a: String(cl.area || '') }; };
-const geoOfEvent = e => ({ d: String(e.district || '93'), v: String(e.division || '').toUpperCase(), a: String(e.area || '') });
+const mfCount = () => { const f = mfOf(); return (f.mine ? 0 : 1) + f.d.length + f.v.length + f.r.length + f.a.length; };
+const geoOfClub = c => { const cl = S.clubs[c] || {}; return { d: String(cl.district || '93'), v: String(cl.division || '').toUpperCase(), r: String(cl.region || ''), a: String(cl.area || '') }; };
+const geoOfEvent = e => ({ d: String(e.district || '93'), v: String(e.division || '').toUpperCase(), r: String(e.region || ''), a: String(e.area || '') });
 /* each district is filtered on its own: no divisions / areas picked for it means the whole district */
 const mfIn = (list, d) => list.filter(x => x.split('|')[0] === d);
 function geoPass(g, f) {
   if (!f.d.includes(g.d)) return false;
-  const vs = mfIn(f.v, g.d), as = mfIn(f.a, g.d);
-  return (!vs.length || vs.includes(g.d + '|' + g.v)) && (!as.length || as.includes(g.d + '|' + g.a));
+  const vs = mfIn(f.v, g.d), rs = mfIn(f.r, g.d), as = mfIn(f.a, g.d);
+  return (!vs.length || vs.includes(g.d + '|' + g.v)) && (!rs.length || rs.includes(g.d + '|' + g.r)) && (!as.length || as.includes(g.d + '|' + g.a));
 }
 function mfEvent(e) { const f = mfOf(), g = geoOfEvent(e); if (f.mine && myDists().includes(g.d)) return true; if (mfAny(f)) return geoPass(g, f); return !f.mine; }
 function mfMeeting(m) { const f = mfOf(); if (f.mine || !mfAny(f)) return true; return geoPass(geoOfClub(m.club), f); }
 const mfGeos = () => [...myClubIds().map(geoOfClub), ...Object.values(S.events).map(geoOfEvent)];
 const natSort = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 function mfDivs(d) { return [...new Set([...(KNOWN_DIVS[d] || []), ...mfGeos().filter(g => g.d === d && g.v).map(g => g.v)])].sort(natSort).map(v => d + '|' + v); }
-function mfAreas(d) { const vs = mfIn(mfOf().v, d); return [...new Set(mfGeos().filter(g => g.d === d && g.a && (!vs.length || vs.includes(d + '|' + g.v))).map(g => g.a))].sort(natSort).map(a => d + '|' + a); }
-function mfPrune() { const f = mfOf(); f.v = f.v.filter(x => f.d.includes(x.split('|')[0])); f.a = f.a.filter(x => f.d.includes(x.split('|')[0]) && mfAreas(x.split('|')[0]).includes(x)); if (S._mfFocus && !DIST_LIST.some(r => r[0] === S._mfFocus)) S._mfFocus = null; }
+function mfRegions(d) { const vs = mfIn(mfOf().v, d); return [...new Set(mfGeos().filter(g => g.d === d && g.r && (!vs.length || vs.includes(d + '|' + g.v))).map(g => g.r))].sort(natSort).map(r => d + '|' + r); }
+function mfAreas(d) { const f = mfOf(), vs = mfIn(f.v, d), rs = mfIn(f.r, d); return [...new Set(mfGeos().filter(g => g.d === d && g.a && (!vs.length || vs.includes(d + '|' + g.v)) && (!rs.length || rs.includes(d + '|' + g.r))).map(g => g.a))].sort(natSort).map(a => d + '|' + a); }
+function mfPrune() { const f = mfOf(); f.v = f.v.filter(x => f.d.includes(x.split('|')[0])); f.r = f.r.filter(x => f.d.includes(x.split('|')[0]) && mfRegions(x.split('|')[0]).includes(x)); f.a = f.a.filter(x => f.d.includes(x.split('|')[0]) && mfAreas(x.split('|')[0]).includes(x)); if (S._mfFocus && !DIST_LIST.some(r => r[0] === S._mfFocus)) S._mfFocus = null; }
 const distLabelFull = d => `${distFlag(d)} District ${d} ${distCountry(d)}`.trim();
 function meetingFilterSheet() {
   const f = mfOf(), wide = window.matchMedia('(min-width:900px)').matches;
   const opt = (k, x, label, extra = '', act = 'mftoggle') => { const on = f[k].includes(x); return `<button type="button" class="mfopt ${on ? 'on' : ''} ${extra}" role="checkbox" aria-checked="${on}" data-act="${act}" data-k="${k}" data-v="${esc(x)}"><span class="check ${on ? 'on' : 'off'}">${on ? IC.ok : ''}</span><span class="grow">${label}</span></button>`; };
-  const dOpt = r => opt('d', r[0], `<span class="mfflag">${r[1]}</span>District ${r[0]} <span class="muted">${esc(T(r[2], r[3]))}</span>`, wide && S._mfFocus === r[0] ? 'focus' : '', wide ? 'mfdrow' : 'mftoggle');
-  const vOpt = x => opt('v', x, esc(T('디비전 ', 'Division ') + x.split('|')[1]));
-  const aOpt = x => opt('a', x, esc(T('에어리어 ', 'Area ') + x.split('|')[1]));
+  const dOpt = r => opt('d', r[0], `<span class="mfflag">${r[1]}</span>${r[0]} <span class="muted">${esc(T(r[2], r[3]))}</span>`, wide && S._mfFocus === r[0] ? 'focus' : '', wide ? 'mfdrow' : 'mftoggle');
+  const tail = x => esc(x.split('|')[1]);
+  const lvOpt = k => x => opt(k, x, tail(x));
   const empty = t => `<p class="xs muted mfempty">${t}</p>`;
+  const none = T('아직 없어요', 'None yet');
+  const LV = [['v', T('디비전', 'Division'), mfDivs], ['r', T('리전', 'Region'), mfRegions], ['a', T('에어리어', 'Area'), mfAreas]];
   const head = `<div class="row between" style="gap:8px"><h2>${T('필터', 'Filter')}</h2><div class="row" style="gap:8px"><button type="button" class="lchk ${f.mine ? 'on' : ''}" role="checkbox" aria-checked="${f.mine}" data-act="mfmine">${T('내 클럽', 'My clubs')}</button><button class="ibtn" style="background:#F8F6F7;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>`;
   const foot = `<div class="mffoot"><button class="btn sec" data-act="mfreset">${T('처음 설정으로', 'Reset')}</button><button class="btn" data-act="closesheet">${T('완료', 'Done')}</button></div>`;
+  const chip = (k, x, l) => `<button type="button" class="mfchip" data-act="mftoggle" data-k="${k}" data-v="${esc(x)}" aria-label="${T('빼기', 'Remove')} ${esc(l)}">${l}<span aria-hidden="true">✕</span></button>`;
+  // one row per district: 93 > A > R1 > 14
+  const pickedRow = d => { const parts = [chip('d', d, `${distFlag(d)} ${d}`), ...LV.map(([k]) => [k, mfIn(f[k], d)]).filter(([, l]) => l.length).map(([k, l]) => l.map(x => chip(k, x, tail(x))).join(''))]; return `<div class="mfprow">${parts.join('<span class="mfgt" aria-hidden="true">›</span>')}</div>`; };
+  const picked = `<div class="mfpicked"><div class="goalttl">${T('선택한 조건', 'Selected')}</div>${f.d.length ? f.d.map(pickedRow).join('') : `<p class="xs muted" style="margin:6px 0 0">${f.mine ? T('내 클럽 기준으로 보여요', 'Showing my clubs') : T('전체 행사를 보여요', 'Showing all events')}</p>`}</div>`;
   if (wide) {
-    // three columns like a job-site region picker: district, then that district's divisions and areas, with picked items listed below
+    // columns like a job-site region picker: district, then that district's division, region and area
     const fd = S._mfFocus && f.d.includes(S._mfFocus) ? S._mfFocus : f.d[f.d.length - 1]; S._mfFocus = fd || null;
-    const vs = fd ? mfDivs(fd) : [], as = fd ? mfAreas(fd) : [];
-    const chips = [...f.d.flatMap(d => [['d', d, `${distFlag(d)} D${d}`], ...mfIn(f.v, d).map(x => ['v', x, `D${d} ${T('디비전', 'Div.')} ${x.split('|')[1]}`]), ...mfIn(f.a, d).map(x => ['a', x, `D${d} ${T('에어리어', 'Area')} ${x.split('|')[1]}`])])];
+    const col = ([k, title, fn]) => { const l = fd ? fn(fd) : []; return `<div class="mfcol"><div class="mfch">${title}${fd ? ` <span class="muted">${fd}</span>` : ''}</div><div class="mfcl">${!fd ? empty(T('디스트릭트를 고르면 나와요', 'Pick a district first')) : l.length ? l.map(lvOpt(k)).join('') : empty(none)}</div></div>`; };
     return `<div class="mfwide">${head}
-    <div class="mfcols"><div class="mfcol"><div class="mfch">${T('디스트릭트', 'District')}</div><div class="mfcl">${DIST_LIST.map(dOpt).join('')}</div></div>
-    <div class="mfcol"><div class="mfch">${T('디비전', 'Division')}${fd ? ` <span class="muted">D${fd}</span>` : ''}</div><div class="mfcl">${!fd ? empty(T('디스트릭트를 고르면 나와요', 'Pick a district first')) : vs.length ? vs.map(vOpt).join('') : empty(T('등록된 디비전이 없어요', 'No divisions yet'))}</div></div>
-    <div class="mfcol"><div class="mfch">${T('에어리어', 'Area')}${fd ? ` <span class="muted">D${fd}</span>` : ''}</div><div class="mfcl">${!fd ? empty(T('디스트릭트를 고르면 나와요', 'Pick a district first')) : as.length ? as.map(aOpt).join('') : empty(T('등록된 에어리어가 없어요', 'No areas yet'))}</div></div></div>
-    <div class="mfpicked"><div class="goalttl">${T('선택한 조건', 'Selected')}</div>${f.d.length ? f.d.map(d => `<div class="mfprow">${chips.filter(([, x]) => x.split('|')[0] === d).map(([k, x, l]) => `<button type="button" class="mfchip" data-act="mftoggle" data-k="${k}" data-v="${esc(x)}" aria-label="${T('빼기', 'Remove')} ${esc(l)}">${esc(l)}<span aria-hidden="true">✕</span></button>`).join('')}</div>`).join('') : `<p class="xs muted" style="margin:0">${f.mine ? T('내 클럽 기준으로 보여요', 'Showing my clubs') : T('전체 행사를 보여요', 'Showing all events')}</p>`}</div>${foot}</div>`;
+    <div class="mfcols"><div class="mfcol"><div class="mfch">${T('디스트릭트', 'District')}</div><div class="mfcl">${DIST_LIST.map(dOpt).join('')}</div></div>${LV.map(col).join('')}</div>${picked}${foot}</div>`;
   }
-  // phones: districts first; each picked district opens its own division and area lists
+  // phones: districts first; each picked district opens its own lists
   const dd = (key, title, sum, list) => { const open = S._mfOpen === key; return `<div class="mfsec"><div class="goalttl" style="margin-bottom:8px">${title}</div><button type="button" class="mfsel ${open ? 'open' : ''} ${sum ? 'has' : ''}" data-act="mfdd" data-k="${key}" aria-expanded="${open}"><span class="mfsum">${esc(sum || T('전체', 'All'))}</span><span class="mfcar">▾</span></button>${open ? `<div class="mflist">${list}</div>` : ''}</div>`; };
-  const dSum = f.d.map(d => `${distFlag(d)} D${d}`).join(', ');
-  const per = f.d.map(d => { const vs = mfDivs(d), as = mfAreas(d);
-    return `<div class="mfdist"><div class="mfdh"><span class="mfflag">${distFlag(d)}</span>District ${d} <span class="muted">${esc(distCountry(d))}</span></div>
-    ${dd('v:' + d, T('디비전', 'Division'), mfIn(f.v, d).map(x => x.split('|')[1]).join(', '), vs.length ? vs.map(vOpt).join('') : empty(T('등록된 디비전이 없어요', 'No divisions yet')))}
-    ${dd('a:' + d, T('에어리어', 'Area'), mfIn(f.a, d).map(x => x.split('|')[1]).join(', '), as.length ? as.map(aOpt).join('') : empty(T('등록된 에어리어가 없어요', 'No areas yet')))}</div>`; }).join('');
-  return `${head}<p class="xs muted" style="margin:6px 0 4px">${T('디스트릭트를 고르면 그 디스트릭트의 디비전과 에어리어를 고를 수 있어요.', 'Pick a district to choose its divisions and areas.')}</p>
-  ${dd('d', T('디스트릭트', 'District'), dSum, DIST_LIST.map(dOpt).join(''))}${per}${foot}`;
+  const dSum = f.d.map(d => `${distFlag(d)} ${d}`).join(', ');
+  const per = f.d.map(d => `<div class="mfdist"><div class="mfdh"><span class="mfflag">${distFlag(d)}</span>${d} <span class="muted">${esc(distCountry(d))}</span></div>
+    ${LV.map(([k, title, fn]) => { const l = fn(d); return dd(k + ':' + d, title, mfIn(f[k], d).map(x => x.split('|')[1]).join(', '), l.length ? l.map(lvOpt(k)).join('') : empty(none)); }).join('')}</div>`).join('');
+  return `${head}<p class="xs muted" style="margin:6px 0 4px">${T('디스트릭트를 고르면 그 디스트릭트의 디비전, 리전, 에어리어를 고를 수 있어요.', 'Pick a district to choose its divisions, regions and areas.')}</p>
+  ${dd('d', T('디스트릭트', 'District'), dSum, DIST_LIST.map(dOpt).join(''))}${per}${picked}${foot}`;
 }
 function vMeetings() {
   const now = new Date(); if (!S.calMonth) S.calMonth = [now.getFullYear(), now.getMonth()];
@@ -2073,7 +2074,7 @@ document.addEventListener('click', async e => {
       case 'pdist': keepInputs(() => { S.draft.pdist = el.dataset.v; render(); }); break;
       case 'mfdrow': { const f = mfOf(), v = el.dataset.v; if (!f.d.includes(v)) { f.d.push(v); S._mfFocus = v; } else if (S._mfFocus !== v) S._mfFocus = v; else { f.d = f.d.filter(x => x !== v); S._mfFocus = null; mfPrune(); } render(); break; }
       case 'mfdd': S._mfOpen = S._mfOpen === el.dataset.k ? null : el.dataset.k; render(); break;
-      case 'mfreset': S.mf = { mine: true, d: [], v: [], a: [] }; S._mfOpen = null; S._mfFocus = null; render(); break;
+      case 'mfreset': S.mf = { mine: true, d: [], v: [], r: [], a: [] }; S._mfOpen = null; S._mfFocus = null; render(); break;
       case 'evdd': S.evDD = !S.evDD; render(); break;
       case 'evscope': S.evScope = el.dataset.v; S.evDD = false; render(); break;
       case 'fmtpick': S.draft.cfmt = el.dataset.v; keepInputs(render); break;
@@ -2094,7 +2095,7 @@ document.addEventListener('click', async e => {
       case 'delmeetingask': S.sheet = confirmSheet(T('이 모임을 삭제할까요?', 'Delete this meeting?'), T('예약된 역할도 함께 사라져요.', 'Booked roles are removed too.'), T('삭제', 'Delete'), 'delmeeting', { c, m: mid }, true); render(); break;
       case 'delmeeting': await Store.del(mPath(c, mid)); S.sheet = null; if (S.view !== 'meetings') go('meetings'); else render(); toast(T('삭제했어요', 'Deleted')); break;
       case 'addevent': S.sheet = () => { const d0 = distOf(S.curClub || myClubIds()[0]); return `<h2>${T('행사 추가', 'Add event')}</h2>
-  <div class="evgrp" style="margin-top:16px"><div class="ddarow ev3"><label class="f">${T('디스트릭트', 'District')}<input class="inp" id="ev_dist" inputmode="numeric" value="${esc(d0)}" placeholder="93"></label><label class="f">${T('디비전', 'Division')}<input class="inp" id="ev_div" maxlength="2" style="text-transform:uppercase" placeholder="${T('선택', 'Optional')}"></label><label class="f">${T('에어리어', 'Area')}<input class="inp" id="ev_area" inputmode="numeric" placeholder="${T('선택', 'Optional')}"></label></div><label class="f">${T('행사명', 'Title')}<input class="inp" id="ev_t"></label></div>
+  <div class="evgrp" style="margin-top:16px"><div class="ddarow ev3"><label class="f">${T('디스트릭트', 'District')}<input class="inp" id="ev_dist" inputmode="numeric" value="${esc(d0)}" placeholder="93"></label><label class="f">${T('디비전', 'Division')}<input class="inp" id="ev_div" maxlength="2" style="text-transform:uppercase" placeholder="${T('선택', 'Optional')}"></label><label class="f">${T('리전', 'Region')}<input class="inp" id="ev_region" placeholder="${T('선택', 'Optional')}"></label><label class="f">${T('에어리어', 'Area')}<input class="inp" id="ev_area" inputmode="numeric" placeholder="${T('선택', 'Optional')}"></label></div><label class="f">${T('행사명', 'Title')}<input class="inp" id="ev_t"></label></div>
   <div class="evgrp"><div class="two"><label class="f">${T('시작 날짜', 'Start date')}<input class="inp" type="date" id="ev_d"></label><label class="f">${T('시작 시간', 'Start time')}<input class="inp" type="time" id="ev_time"></label></div><div class="two"><label class="f">${T('종료 날짜', 'End date')}<input class="inp" type="date" id="ev_d2"></label><label class="f">${T('종료 시간', 'End time')}<input class="inp" type="time" id="ev_time2"></label></div></div>
   <div class="evgrp"><label class="f">${T('홍보글', 'Description')}<textarea class="inp" id="ev_desc" rows="5" style="min-height:120px" placeholder="${T('어떤 행사인지 소개해 주세요', 'What is this event about?')}"></textarea></label><label class="f">${T('신청 링크', 'Sign-up link')}<input class="inp" id="ev_l" placeholder="https://"></label></div>
   <div class="evgrp"><div class="evhead">${T('장소', 'Venue')}</div><label class="f">${T('이름', 'Name')}<input class="inp" id="ev_p"></label><label class="f">${T('주소', 'Address')}<input class="inp" id="ev_addr"></label></div>
@@ -2103,7 +2104,7 @@ document.addEventListener('click', async e => {
   <label class="f"><span class="row"><img src="assets/google-maps.png" width="18" height="18" alt="">${T('Google 지도 링크', 'Google Maps link')}</span><input class="inp" id="ev_google"></label></div>
   <button class="btn block" data-act="saveevent">${T('추가', 'Add')}</button>`; }; render(); break;
       case 'saveevent': { const t = val('ev_t'), d = val('ev_d'); if (!t || !d) { toast(T('행사명과 날짜를 입력해 주세요', 'Enter a title and date')); return; } const link = val('ev_l'); const url = v => /^https?:\/\//.test(v) ? v : ''; const d2 = val('ev_d2'); if (d2 && d2 < d) { toast(T('종료 날짜가 시작 날짜보다 빨라요', 'End date is before the start date')); return; }
-        await Store.set('events/e' + uidGen(), { district: (val('ev_dist') || '93').replace(/\D/g, '') || '93', division: val('ev_div').toUpperCase(), area: val('ev_area').replace(/\D/g, ''), title: t, date: d, time: val('ev_time'), endDate: d2 && d2 !== d ? d2 : '', endTime: val('ev_time2'), desc: val('ev_desc'), venue: val('ev_p'), address: val('ev_addr'), maps: { naver: url(val('ev_naver') || ''), kakao: url(val('ev_kakao') || ''), google: url(val('ev_google')) }, link: url(link), by: S.uid }); S.sheet = null; toast(T('행사를 추가했어요', 'Event added')); break; }
+        await Store.set('events/e' + uidGen(), { district: (val('ev_dist') || '93').replace(/\D/g, '') || '93', division: val('ev_div').toUpperCase(), region: val('ev_region').trim(), area: val('ev_area').replace(/\D/g, ''), title: t, date: d, time: val('ev_time'), endDate: d2 && d2 !== d ? d2 : '', endTime: val('ev_time2'), desc: val('ev_desc'), venue: val('ev_p'), address: val('ev_addr'), maps: { naver: url(val('ev_naver') || ''), kakao: url(val('ev_kakao') || ''), google: url(val('ev_google')) }, link: url(link), by: S.uid }); S.sheet = null; toast(T('행사를 추가했어요', 'Event added')); break; }
       case 'delevent': await Store.del('events/' + el.dataset.e); S.sheet = null; render(); break;
       case 'openreserve': S.backTo = S.view === 'reserve' ? S.backTo : (['home', 'meetings'].includes(S.view) ? S.view : 'meetings'); S.view = 'reserve'; S.sub = { c, m: mid }; S.sheet = null; render(); break;
       case 'openreflect': S.backTo = 'meetings'; S.draft = {}; S.view = 'reflect'; S.sub = { c, m: mid, key: c + '_' + mid }; S.sheet = null; render(); break;
