@@ -492,6 +492,9 @@ function segAnimate(prev) { for (const [el, k] of segKeys()) segSync(el, prev[k]
 new MutationObserver(list => { const seen = new Set(); for (const m of list) { const t = m.target; if (t.tagName !== 'BUTTON') continue; const el = t.parentElement; if (el && el.matches(SEG_SEL) && !seen.has(el)) { seen.add(el); segSync(el, 'keep'); } } })
   .observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
 window.addEventListener('resize', () => { for (const [el] of segKeys()) { const ind = el.querySelector(':scope > .seg-ind'); const on = el.querySelector(':scope > button.on'); if (ind && on) { ind.classList.add('still'); segPlace(ind, segRect(on)); void ind.offsetWidth; ind.classList.remove('still'); } } });
+/* role mix: the box appears when it scrolls into view, the two shapes grow about 5 s later */
+const rmIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) { if (!e.isIntersecting) continue; const el = e.target; el.classList.add('inview'); if (S._rmSeen) S._rmSeen.k.add(el.dataset.rmkey); rmIO.unobserve(el); } }, { threshold: 0.35 }) : null;
+function rmObserve() { if (rmIO) rmIO.disconnect(); for (const el of $app.querySelectorAll('.rmwait:not(.inview)')) { if (rmIO) rmIO.observe(el); else el.classList.add('inview'); } }
 function render() {
   const ae = document.activeElement;
   if (ae && $app.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.dataset.live) { S.pendingRender = true; return; }
@@ -508,6 +511,7 @@ function render() {
   S._lastView = S.view; S._lastSub = S.sub;
   syncUrl();
   afterRender();
+  rmObserve();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender) render(); }, 0));
 function toast(msg) { S.toastMsg = msg; scheduleRender(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toastMsg = ''; scheduleRender(); }, 2600); }
@@ -846,18 +850,18 @@ function roleMixCard(home, all, bare, key) {
   const poly = (d, fill, stroke) => `<polygon points="${RADAR_TYPES.map((t, i) => pt(i, d[t] / max).join(',')).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>`;
   const seen = S._rmSeen && S._rmSeen.v === S.view + '/' + (S.sub || '') ? S._rmSeen : (S._rmSeen = { v: S.view + '/' + (S.sub || ''), k: new Set() });
   const akey = (home ? 'h' : bare ? 'm' : 's') + ':' + (key || 'me') + ':' + (S.year || '');
-  const anim = !seen.k.has(akey); seen.k.add(akey);
-  const gp = (html, i) => `<g class="${anim ? 'rgrow' : ''}" style="transform-origin:${cx}px ${cy}px;animation-delay:${i * 0.18}s">${html}</g>`;
+  const anim = !seen.k.has(akey); // marked as seen once it scrolls into view (afterRender)
+  const gp = (html, i) => `<g class="${anim ? 'rgrow' : ''}" style="transform-origin:${cx}px ${cy}px;animation-delay:${(5 + i * 0.18).toFixed(2)}s">${html}</g>`;
   g += gp(poly(h1, 'rgba(127,151,172,.45)', 'none'), 0) + gp(poly(h2, 'rgba(141,8,1,.32)', 'none'), 1); // previous half: light navy, current half: red, no outlines
   const q = {}; RADAR_TYPES.forEach(t => { q[t] = [0, 0, 0, 0]; }); for (const r of rec) if (q[r.type]) q[r.type][Math.floor((Number(r.date.slice(5, 7)) - 1) / 3)]++;
   RADAR_TYPES.forEach((t, i) => { const [x, y] = pt(i, 1); const [lx, ly] = pt(i, 1.2); const tip = `${T(RL[t][0], RL[t][1]).replace('\n', ' ')}|${T('총', 'Total')} ${q[t].reduce((a, b) => a + b, 0)}|${q[t].map((v, j) => `Q${j + 1} ${v}`).join(',')}`; g += `<g class="rtip" data-tip="${esc(tip)}" style="cursor:pointer"><line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="transparent" stroke-width="22"/><circle cx="${lx}" cy="${ly}" r="26" fill="transparent"/></g>`; });
-  if (bare) { const bl = `<div class="row xs muted" style="gap:12px;justify-content:flex-end;flex-wrap:wrap;font-weight:400">`; const parts = [bl + `<span>${T(`역할 ${total}회`, `${total} roles`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#7F97AC;display:inline-block"></i>${la}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${lb}</span></div>`, `<div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:380px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>`]; return bare === 'parts' ? parts : parts.join(''); }
+  if (bare) { const bl = `<div class="row xs muted" style="gap:12px;justify-content:flex-end;flex-wrap:wrap;font-weight:400">`; const parts = [bl + `<span>${T(`역할 ${total}회`, `${total} roles`)}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#7F97AC;display:inline-block"></i>${la}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${lb}</span></div>`, `<div class="rmw ${anim ? 'rmwait' : ''}" data-rmkey="${esc(akey)}" style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:380px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>`]; return bare === 'parts' ? parts : parts.join(''); }
   const done = RADAR_TYPES.map(t => [t, h1[t] + h2[t]]).sort((a, b) => a[1] - b[1]);
   const least = done[0];
   const leg = cls => `<div class="${cls} row xs muted" style="gap:12px;justify-content:flex-end"><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#7F97AC;display:inline-block"></i>${la}</span><span class="row" style="gap:4px"><i style="width:10px;height:10px;border-radius:4px;background:#8D0801;display:inline-block"></i>${lb}</span></div>`;
   return `<div class="card"><div class="row between" style="margin-bottom:6px;gap:12px"><h2>${T('역할 구성', 'Role mix')}</h2><div class="row" style="gap:12px">${home ? leg('mixleg wide') : leg('')}${home ? `<button class="btn sec sm" data-act="go" data-v="summary">${T('결산 전체 보기', 'Full summary')}</button>` : ''}</div></div>
   ${home ? leg('mixleg narrow') : ''}
-  <div style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:420px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>
+  <div class="rmw ${anim ? 'rmwait' : ''}" data-rmkey="${esc(akey)}" style="position:relative"><svg viewBox="0 0 380 300" width="100%" style="max-width:420px;display:block;margin:0 auto">${g}</svg><div class="tipbox" hidden></div></div>
   ${total ? '' : `<p class="xs muted" style="text-align:center;margin:0">${T('모임이 확정되면 맡은 역할이 여기에 쌓여요.', 'Roles appear here once meetings are finalized.')}</p>`}
   ${home && least ? `<div class="infobox" style="margin-top:12px;flex-direction:row;align-items:center;gap:12px"><div class="grow"><b class="blue small">${(Mo <= 6 ? T(`${typeName(least[0])}는 최근 1년 동안 ${least[1]}회예요`, `${typeName(least[0])}: ${least[1]} in the past year`) : T(`${typeName(least[0])}는 올해 ${least[1]}회예요`, `${typeName(least[0])}: ${least[1]} this year`))}</b><div class="xs muted" style="margin-top:2px">${T('다음 모임에서 맡아보면 역할 구성이 더 고르게 돼요.', 'Try it next time to balance your roles.')}</div></div><button class="btn red sm" style="flex:none" data-act="go" data-v="meetings">${T('예약하러 가기', 'Book a role')}</button></div>` : ''}</div>`;
 }

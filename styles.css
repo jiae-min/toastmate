@@ -784,3 +784,8 @@ select.inp{min-height:48px}
 .ibtn[data-act=closesheet]{transition:transform .5s cubic-bezier(.4,0,.2,1),background-color .15s ease,color .15s ease}
 @media(hover:hover){.ibtn[data-act=closesheet]:hover{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.ibtn[data-act=closesheet]:hover{transform:none}}
+/* role mix waits until it is on screen */
+.rmwait{opacity:0;transform:translateY(16px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
+.rmwait.inview{opacity:1;transform:none}
+.rmwait:not(.inview) .rgrow{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.rmwait{opacity:1;transform:none;transition:none}}
