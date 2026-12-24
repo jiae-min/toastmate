@@ -520,7 +520,7 @@ b,strong{font-weight:600}
 .utabs button.filled{color:#5E5E5E}
 .utabs button.on{color:#0B3954;border-bottom-color:#0B3954}
 .utabs{gap:0}
-.utabs button{flex:1 1 0;justify-content:center;padding:0 4px;min-width:0}
+.utabs button{flex:1 0 auto;justify-content:center;padding:0 8px;gap:4px;white-space:nowrap}
 /* pathways rows */
 .pwl>.li{padding:10px 0;min-height:0;align-items:flex-start}
 .pwl .check{margin-top:1px}
@@ -782,10 +782,13 @@ select.inp{min-height:48px}
 .mfdist.folded .mfdh{margin-bottom:0}
 /* close buttons spin once on hover */
 .ibtn[data-act=closesheet]{transition:transform .5s cubic-bezier(.4,0,.2,1),background-color .15s ease,color .15s ease}
-@media(hover:hover){.ibtn[data-act=closesheet]:hover{transform:rotate(360deg)}}
+@media(hover:hover){.ibtn[data-act=closesheet]:hover{transform:rotate(180deg)}}
 @media(prefers-reduced-motion:reduce){.ibtn[data-act=closesheet]:hover{transform:none}}
 /* role mix waits until it is on screen */
 .rmwait{opacity:0;transform:translateY(16px);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
 .rmwait.inview{opacity:1;transform:none}
 .rmwait:not(.inview) .rgrow{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.rmwait{opacity:1;transform:none;transition:none}}
+/* flag emoji don't render on most PCs (Windows shows letters), so PC drops them */
+.mfchip .flag{margin-right:4px}
+@media(min-width:900px){.flag{display:none!important}}
