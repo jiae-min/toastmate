@@ -802,3 +802,4 @@ select.inp{min-height:48px}
 ::-webkit-scrollbar-button{display:none;width:0;height:0}
 ::-webkit-scrollbar-corner{background:transparent}
 @media(min-width:900px){.ghead .ibtn{margin:-6px 0}} /* goals header: the edit button no longer pads the top beyond the card's 24px */
+@media(min-width:900px){.sheet{padding-top:28px}} /* no grab bar on PC: top padding matches the bottom */
