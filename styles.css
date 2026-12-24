@@ -743,3 +743,31 @@ select.inp{min-height:48px}
  .sleft{grid-column:1;grid-row:2}.sleft .card{margin-right:12px}
  .sright{grid-column:2;grid-row:2;position:sticky;top:76px}.sright .card{margin-left:0}
 }
+/* filter: per-district blocks on phones, three columns on PC */
+.mfflag{font-size:18px;line-height:1;margin-right:8px}
+.mfempty{margin:0;padding:12px 14px}
+.mfdist{margin-top:20px;padding:16px;border-radius:16px;background:#F8F6F7}
+.mfdist .mfsec{margin-top:12px}
+.mfdh{display:flex;align-items:center;font-weight:600;color:#0C0C0C}
+.mfdh .muted{font-weight:400;margin-left:6px}
+.mfopt .muted{font-weight:400}
+.sheet:has(.mfwide){max-width:880px}
+.mfcols{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin-top:16px;border:1px solid #E2E2E2;border-radius:16px;overflow:hidden}
+.mfcol+.mfcol{border-left:1px solid #E2E2E2}
+.mfch{padding:12px 16px;background:#F8F6F7;font-size:var(--f13);font-weight:600;color:#0C0C0C;border-bottom:1px solid #E2E2E2}
+.mfch .muted{font-weight:400}
+.mfcl{height:320px;overflow:auto;padding:4px 0}
+.mfopt.focus{background:#EEF4F9}
+.mfopt.focus::after{content:'›';margin-left:auto;color:#0B3954;font-size:18px}
+.mfpicked{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:36px}
+.mfchip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px 0 12px;border:0;border-radius:999px;background:#BFD7EA;color:#0B3954;font:inherit;font-size:var(--f13);font-weight:600;cursor:pointer}
+.mfchip span{font-size:11px}
+/* home district picker: flag first so numbers make sense anywhere */
+.dpick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:900px){.dpick{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.dtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border:1.5px solid #E2E2E2;border-radius:14px;background:#fff;font:inherit;cursor:pointer;color:#0C0C0C}
+.dtile .dflag{font-size:26px;line-height:1.2}
+.dtile .dname{font-size:var(--f13);font-weight:600;white-space:nowrap}
+.dtile .dctry{font-size:var(--f12);color:#5E5E5E}
+.dtile.on{border-color:#0B3954;background:#EEF4F9}
+@media(hover:hover){.dtile:not(.on):hover{border-color:#BFD7EA}}
