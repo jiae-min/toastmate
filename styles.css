@@ -723,3 +723,23 @@ select.inp{min-height:48px}
 @media(hover:hover){.mfopt:hover{background:#F8F6F7}}
 .mffoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
 .mffoot .btn{width:100%;min-height:52px;justify-content:center}
+/* officer member card: roomier fields */
+.mfield{padding-top:24px}
+.mfield+.mfield{margin-top:4px;border-top:0}
+.mlabel{margin-bottom:12px}
+.mpicks{gap:20px}
+/* role mix: the two halves grow out from the centre */
+@keyframes tm-rgrow{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.rgrow{animation:tm-rgrow .8s cubic-bezier(.2,.8,.2,1) both}
+@media(prefers-reduced-motion:reduce){.rgrow{animation:none}}
+/* summary: two columns on wide screens, year switch pinned at the top right */
+.syear{display:none}
+.sumgrid{display:flex;flex-direction:column}
+@media(min-width:1200px){
+ .main:has(.sumgrid){max-width:1120px}
+ .top:has(.sumtopseg){display:none}
+ .sumgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+ .sleft{grid-column:1;grid-row:1}.sleft .card{margin-right:12px}
+ .sright{grid-column:2;grid-row:1;position:sticky;top:24px}.sright .card{margin-left:0}
+ .syear{display:flex;justify-content:flex-end;margin:0 12px 12px 0}
+}
