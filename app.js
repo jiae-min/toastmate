@@ -2496,6 +2496,7 @@ async function joinClub(c) {
   if (Store.supa && S.me.names) setTimeout(() => { const mm = myMember(c); if (mm) Store.update(`clubs/${c}/members/${mm.id}`, { names: namesOf(S.me) }).catch(() => {}); }, 1500);
 }
 function afterRender() {
+  { const h = document.querySelector('.calttl'); if (h) { const fit = () => { if (!h.isConnected) return; const m = document.createElement('span'); m.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(h).font; document.body.appendChild(m); let w = 0; for (let y = 2020; y <= 2039; y++) for (let i = 0; i < 12; i++) { m.textContent = S.lang === 'en' ? `${MON_EN[i]} ${y}` : `${y}년 ${i + 1}월`; w = Math.max(w, m.getBoundingClientRect().width); } m.remove(); h.style.width = Math.ceil(w) + 'px'; }; fit(); if (document.fonts) document.fonts.ready.then(fit); } } // month title as wide as the widest month, no wider: arrows stay put without extra space
   if (S.view === 'clubset' || S.view === 'profile') {
     const fold = S.fold || (S.fold = {});
     document.querySelectorAll('.main .card').forEach(card => {

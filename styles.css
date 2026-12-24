@@ -822,8 +822,7 @@ select.inp{min-height:48px}
 /* home: next Pathways step text sits 1px lower to line up with its circle */
 .pathnext .pwtext>b{position:relative;top:1px}
 /* calendar: fixed-width month title so the arrows never move */
-.calttl{padding:0 4px;white-space:nowrap;text-align:center;width:7.2em;flex:none}
-.calttl.en{width:8.6em}
+.calttl{padding:0;margin:0 4px;white-space:nowrap;text-align:center;flex:none}
 /* this month list: weekday in the same colour as the date */
 .dcol .dwd{color:inherit}
 /* profile cards: field labels styled like the role headings */
