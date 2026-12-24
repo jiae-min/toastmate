@@ -792,3 +792,12 @@ select.inp{min-height:48px}
 /* flag emoji don't render on most PCs (Windows shows letters), so PC drops them */
 .mfchip .flag{margin-right:4px}
 @media(min-width:900px){.flag{display:none!important}}
+.noflag .flag{display:none!important}
+/* scrollbars in the app's own style: thin grey pill, no track, no arrows */
+*{scrollbar-width:thin;scrollbar-color:#D6D6D6 transparent}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#D6D6D6;border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background:#BDBDBD;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:transparent}

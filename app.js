@@ -375,6 +375,10 @@ const LANGS = { en: ['영어', 'English'], ko: ['한국어', 'Korean'], ja: ['�
 // Districts: Korea is 93, Japan is 76. Clubs and events without a district count as 93.
 const DISTRICTS = { '93': ['Toastmasters Korea (District 93)', 'www.district93.org'], '76': ['Toastmasters Japan (District 76)', 'www.district76.org'] };
 /* districts people can pick, with country and flag */
+/* flag emoji: shown only where they really draw as flags and never on PC widths (Windows prints letters like "KR") */
+const FLAG_OK = (() => { try { const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.textBaseline = 'top'; x.font = '14px sans-serif'; x.fillText('\u{1F1F0}\u{1F1F7}', 0, 0); const d = x.getImageData(0, 0, 16, 16).data; for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3]; if (a > 40 && (Math.abs(r - g) > 30 || Math.abs(g - b) > 30)) return true; } return false; } catch { return false; } })();
+const flagsOn = () => FLAG_OK && !window.matchMedia('(min-width:900px)').matches;
+document.documentElement.classList.toggle('noflag', !FLAG_OK);
 const DIST_LIST = [['93', '🇰🇷', '한국', 'Korea'], ['76', '🇯🇵', '일본', 'Japan'], ['80', '🇸🇬', '싱가포르', 'Singapore'], ['67', '🇹🇼', '대만', 'Taiwan'], ['85', '🇨🇳', '중국', 'China'], ['88', '🇨🇳', '중국', 'China'], ['89', '🇨🇳', '중국', 'China'], ['118', '🇨🇳', '중국', 'China'], ['128', '🇨🇳', '중국', 'China']];
 const distRow = x => DIST_LIST.find(r => r[0] === String(x));
 const distFlag = x => (distRow(x) || [])[1] || '';
@@ -915,7 +919,7 @@ function meetingFilterSheet() {
   }
   // phones: districts first; each picked district opens its own lists
   const dd = (key, title, sum, list) => { const open = S._mfOpen === key; return `<div class="mfsec"><div class="goalttl" style="margin-bottom:8px">${title}</div><button type="button" class="mfsel ${open ? 'open' : ''} ${sum ? 'has' : ''}" data-act="mfdd" data-k="${key}" aria-expanded="${open}"><span class="mfsum">${esc(sum || T('전체', 'All'))}</span><svg class="mfcar" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg></button>${open ? `<div class="mflist">${list}</div>` : ''}</div>`; };
-  const dSum = f.d.map(d => (window.matchMedia('(min-width:900px)').matches ? '' : distFlag(d) + ' ') + d).join(', ');
+  const dSum = f.d.map(d => (flagsOn() ? distFlag(d) + ' ' : '') + d).join(', ');
   const fold = S._mfFold || (S._mfFold = {});
   const per = f.d.map(d => `<div class="mfdist ${fold[d] ? 'folded' : ''}"><div class="mfdh"><span class="mfflag flag">${distFlag(d)}</span>${d} <span class="muted">${esc(distCountry(d))}</span><span class="grow"></span><button type="button" class="fbtn" style="background:#fff" data-act="mffold" data-v="${d}" aria-expanded="${!fold[d]}" aria-label="${fold[d] ? T('펼치기', 'Expand') : T('접기', 'Collapse')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${fold[d] ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6'}"/></svg></button></div>
     ${fold[d] ? '' : LV.map(([k, title, fn]) => { const l = fn(d); return dd(k + ':' + d, title, mfIn(f[k], d).map(x => x.split('|')[1]).join(', '), l.length ? l.map(lvOpt(k)).join('') : empty(none)); }).join('')}</div>`).join('');
