@@ -739,7 +739,7 @@ select.inp{min-height:48px}
  .main:has(.sumgrid){max-width:1120px}
  .top:has(.sumtopseg){display:none}
  .sumgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
- .sleft{grid-column:1;grid-row:1}.sleft .card{margin-right:12px}
- .sright{grid-column:2;grid-row:1;position:sticky;top:24px}.sright .card{margin-left:0}
- .syear{display:flex;justify-content:flex-end;margin:0 12px 12px 0}
+ .syear{grid-column:1/-1;grid-row:1;display:flex;justify-content:flex-end;position:sticky;top:0;z-index:5;background:#F8F6F7;padding:16px 12px 12px;margin-top:-16px}
+ .sleft{grid-column:1;grid-row:2}.sleft .card{margin-right:12px}
+ .sright{grid-column:2;grid-row:2;position:sticky;top:76px}.sright .card{margin-left:0}
 }
