@@ -859,22 +859,36 @@ const mfAny = f => !!(f.d.length || f.v.length || f.a.length);
 const mfCount = () => { const f = mfOf(); return (f.mine ? 0 : 1) + f.d.length + f.v.length + f.a.length; };
 const geoOfClub = c => { const cl = S.clubs[c] || {}; return { d: String(cl.district || '93'), v: String(cl.division || '').toUpperCase(), a: String(cl.area || '') }; };
 const geoOfEvent = e => ({ d: String(e.district || '93'), v: String(e.division || '').toUpperCase(), a: String(e.area || '') });
-const geoPass = (g, f) => (!f.d.length || f.d.includes(g.d)) && (!f.v.length || f.v.includes(g.v)) && (!f.a.length || f.a.includes(g.a));
+const geoPass = (g, f) => (!f.d.length || f.d.includes(g.d)) && (!f.v.length || f.v.includes(g.d + '|' + g.v)) && (!f.a.length || f.a.includes(g.d + '|' + g.a));
 function mfEvent(e) { const f = mfOf(), g = geoOfEvent(e); if (f.mine && myDists().includes(g.d)) return true; if (mfAny(f)) return geoPass(g, f); return !f.mine; }
 function mfMeeting(m) { const f = mfOf(); if (f.mine || !mfAny(f)) return true; return geoPass(geoOfClub(m.club), f); }
+/* options cascade: divisions follow the chosen districts, areas follow the chosen districts and divisions */
 function mfOptions() {
-  const geos = [...myClubIds().map(geoOfClub), ...Object.values(S.events).map(geoOfEvent)];
-  const uniq = (k, extra = []) => [...new Set([...extra, ...geos.map(g => g[k]).filter(Boolean)])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return { d: uniq('d', ['93', '76']), v: uniq('v'), a: uniq('a') };
+  const f = mfOf(), geos = [...myClubIds().map(geoOfClub), ...Object.values(S.events).map(geoOfEvent)];
+  const nat = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+  const d = [...new Set(['93', '76', ...geos.map(g => g.d)])].sort(nat);
+  const inD = geos.filter(g => !f.d.length || f.d.includes(g.d));
+  const v = [...new Set(inD.filter(g => g.v).map(g => g.d + '|' + g.v))].sort(nat);
+  const inV = inD.filter(g => !f.v.length || f.v.includes(g.d + '|' + g.v));
+  const a = [...new Set(inV.filter(g => g.a).map(g => g.d + '|' + g.a))].sort(nat);
+  return { d, v, a };
 }
+function mfPrune() { const f = mfOf(); let o = mfOptions(); f.v = f.v.filter(x => o.v.includes(x)); o = mfOptions(); f.a = f.a.filter(x => o.a.includes(x)); }
 function meetingFilterSheet() {
   const f = mfOf(), o = mfOptions();
-  const chip = (k, v, label) => { const on = f[k].includes(v); return `<button type="button" class="lchk ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-act="mftoggle" data-k="${k}" data-v="${esc(v)}">${esc(label)}</button>`; };
-  const sec = (k, title, pre) => `<div class="mfsec"><div class="goalttl" style="margin-bottom:10px">${title}</div>${o[k].length ? `<div class="lchks">${o[k].map(v => chip(k, v, pre + v)).join('')}</div>` : `<p class="xs muted" style="margin:0">${T('아직 정보가 없어요', 'Nothing yet')}</p>`}</div>`;
+  const multiD = new Set([...o.v, ...o.a].map(x => x.split('|')[0])).size > 1;
+  const lab = (k, x) => { if (k === 'd') return 'District ' + x; const [dd, val] = x.split('|'); return (multiD ? 'D' + dd + ' ' : '') + (k === 'v' ? T('디비전 ', 'Division ') : T('에어리어 ', 'Area ')) + val; };
+  const short = (k, x) => { if (k === 'd') return 'D' + x; const [dd, val] = x.split('|'); return (multiD ? 'D' + dd + ' ' : '') + val; };
+  const dd = (k, title) => {
+    const open = S._mfOpen === k, sel = f[k];
+    const sum = sel.length ? sel.map(x => short(k, x)).join(', ') : T('전체', 'All');
+    const list = o[k].length ? o[k].map(x => { const on = sel.includes(x); return `<button type="button" class="mfopt ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-act="mftoggle" data-k="${k}" data-v="${esc(x)}"><span class="mfbox">${on ? '✓' : ''}</span>${esc(lab(k, x))}</button>`; }).join('') : `<p class="xs muted" style="margin:0;padding:12px 14px">${k === 'd' ? '' : T('위에서 고른 범위에 정보가 없어요', 'Nothing in the range chosen above')}</p>`;
+    return `<div class="mfsec"><div class="goalttl" style="margin-bottom:8px">${title}</div><button type="button" class="mfsel ${open ? 'open' : ''} ${sel.length ? 'has' : ''}" data-act="mfdd" data-k="${k}" aria-expanded="${open}"><span class="mfsum">${esc(sum)}</span><span class="mfcar">▾</span></button>${open ? `<div class="mflist">${list}</div>` : ''}</div>`;
+  };
   return `<div class="row between" style="gap:8px"><h2>${T('필터', 'Filter')}</h2><div class="row" style="gap:8px"><button type="button" class="lchk ${f.mine ? 'on' : ''}" role="checkbox" aria-checked="${f.mine}" data-act="mfmine">${T('내 클럽', 'My clubs')}</button><button class="ibtn" style="background:#F8F6F7;width:36px;height:36px" data-act="closesheet" aria-label="${T('닫기', 'Close')}">✕</button></div></div>
-  <p class="xs muted" style="margin:6px 0 4px">${T('여러 개를 함께 고를 수 있어요. 내 클럽은 내 모임과 같은 디스트릭트 행사를 보여 줘요.', 'Pick as many as you like. My clubs shows your meetings and events in your district.')}</p>
-  ${sec('d', T('디스트릭트', 'District'), 'D')}${sec('v', T('디비전', 'Division'), '')}${sec('a', T('에어리어', 'Area'), '')}
-  <div class="row between" style="margin-top:20px"><button class="hlink" data-act="mfreset">${T('처음 설정으로', 'Reset')}</button><button class="btn" data-act="closesheet">${T('완료', 'Done')}</button></div>`;
+  <p class="xs muted" style="margin:6px 0 4px">${T('여러 개를 함께 고를 수 있어요. 디비전과 에어리어는 위에서 고른 디스트릭트에 맞춰 바뀌어요.', 'Pick as many as you like. Divisions and areas follow the districts you pick.')}</p>
+  ${dd('d', T('디스트릭트', 'District'))}${dd('v', T('디비전', 'Division'))}${dd('a', T('에어리어', 'Area'))}
+  <div class="mffoot"><button class="btn sec" data-act="mfreset">${T('처음 설정으로', 'Reset')}</button><button class="btn" data-act="closesheet">${T('완료', 'Done')}</button></div>`;
 }
 function vMeetings() {
   const now = new Date(); if (!S.calMonth) S.calMonth = [now.getFullYear(), now.getMonth()];
@@ -2023,10 +2037,11 @@ document.addEventListener('click', async e => {
       case 'meetingsheet': e.stopPropagation(); S.sheet = meetingSheet(c, mid); render(); break;
       case 'eventsheet': e.stopPropagation(); { const ev = S.events[el.dataset.e]; S.sheet = () => { const dd = Math.round((parseD(ev.date) - parseD(todayStr())) / 864e5); return `<div class="row between"><span class="tag red">${dd === 0 ? 'D-DAY' : dd > 0 ? 'D-' + dd : T('지난 행사', 'Past')}</span><button class="ibtn" style="background:#F8F6F7" data-act="closesheet">✕</button></div><div class="xs blue" style="font-weight:600;margin-top:8px">${T('디스트릭트', 'District')} ${esc(String(ev.district || '93'))}</div><h1 style="font-size:var(--f22);margin:2px 0 12px">${esc(ev.title)}</h1><div class="sgroup" style="margin-bottom:4px"><div class="kv"><span>${T('날짜', 'Date')}</span><b>${esc(fmtDate(ev.date, true))}${ev.endDate ? ' – ' + esc(fmtDate(ev.endDate, true)) : ''}</b></div>${ev.time || ev.endTime ? `<div class="kv"><span>${T('시간', 'Time')}</span><b>${esc(ev.time || '')}${ev.endTime ? '–' + esc(ev.endTime) : ''}</b></div>` : ''}</div>${ev.desc ? `<p class="small" style="white-space:pre-wrap;line-height:1.6;margin:12px 0 4px">${esc(ev.desc)}</p>` : ''}${(ev.venue || ev.place || ev.address || mapsHtml(ev)) ? `<div style="margin-top:16px"><div class="xs blue" style="font-weight:600;margin-bottom:4px">${T('장소', 'Venue')}</div>${ev.venue || ev.place ? `<b>${esc(ev.venue || ev.place)}</b>` : ''}${ev.address ? `<div class="small muted">${esc(ev.address)}</div>` : ''}${mapsHtml(ev)}</div>` : ''}<div class="row end" style="margin-top:14px;gap:8px">${canDistrict() || (ev.by && ev.by === S.uid) ? `<button class="btn sec sm" data-act="delevent" data-e="${ev.id}">${T('삭제', 'Delete')}</button>` : ''}${ev.link ? `<a class="btn" href="${esc(ev.link)}" target="_blank" rel="noopener">${T('신청하기', 'Sign up')}</a>` : ''}</div>`; }; render(); break; }
       case 'daytap': { if (!myClubIds().some(isOfficer)) return; S.draft.amClub = null; S.draft.amRep = 0; S.draft.amCnt = 4; S.sheet = addMeetingSheet(S.curClub && isOfficer(S.curClub) ? S.curClub : myClubIds().find(isOfficer), el.dataset.d); render(); break; }
-      case 'mfopen': S.sheet = meetingFilterSheet; render(); break;
+      case 'mfopen': S._mfOpen = null; S.sheet = meetingFilterSheet; render(); break;
       case 'mfmine': { const f = mfOf(); f.mine = !f.mine; render(); break; }
-      case 'mftoggle': { const f = mfOf(), k = el.dataset.k, v = el.dataset.v; f[k] = f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v]; render(); break; }
-      case 'mfreset': S.mf = { mine: true, d: [], v: [], a: [] }; render(); break;
+      case 'mftoggle': { const f = mfOf(), k = el.dataset.k, v = el.dataset.v; f[k] = f[k].includes(v) ? f[k].filter(x => x !== v) : [...f[k], v]; mfPrune(); render(); break; }
+      case 'mfdd': S._mfOpen = S._mfOpen === el.dataset.k ? null : el.dataset.k; render(); break;
+      case 'mfreset': S.mf = { mine: true, d: [], v: [], a: [] }; S._mfOpen = null; render(); break;
       case 'evdd': S.evDD = !S.evDD; render(); break;
       case 'evscope': S.evScope = el.dataset.v; S.evDD = false; render(); break;
       case 'fmtpick': S.draft.cfmt = el.dataset.v; keepInputs(render); break;
